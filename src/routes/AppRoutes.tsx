@@ -6,6 +6,7 @@ import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { MyTrackersPage } from '@/pages/trackers/MyTrackersPage'
+import { TrackerPage } from '@/pages/trackers/TrackerPage'
 import { GuestOnly } from '@/routes/GuestOnly'
 import { RequireAdmin } from '@/routes/RequireAdmin'
 import { RequireAuth } from '@/routes/RequireAuth'
@@ -25,6 +26,7 @@ export function AppRoutes() {
         </Route>
         <Route element={<AppLayout />}>
           <Route path={ROUTES.home} element={<MyTrackersPage />} />
+          <Route path={ROUTES.trackerPattern} element={<TrackerPage />} />
           <Route element={<RequireAdmin />}>
             <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />
           </Route>

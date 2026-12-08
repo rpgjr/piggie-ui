@@ -3,4 +3,6 @@ export const ROUTES = {
   login: '/login',
   changePassword: '/change-password',
   adminUsers: '/admin/users',
-} as const
+  tracker: (id: number | string) => `/trackers/${id}`,
+  trackerPattern: '/trackers/:id',
+}
