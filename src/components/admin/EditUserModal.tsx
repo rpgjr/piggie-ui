@@ -7,7 +7,7 @@ import { Alert } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
-import { Select } from '@/components/common/select'
+import { FormSelect } from '@/components/common/select'
 import { useUpdateUser } from '@/hooks/useAdminUsers'
 import type { User } from '@/types/user'
 import { applyApiError } from '@/utils/formErrors'
@@ -25,6 +25,7 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
   const isAdmin = user.role === 'ADMIN'
   const {
     register,
+    control,
     handleSubmit,
     setError,
     formState: { errors },
@@ -61,11 +62,16 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
           <Input {...register('displayName')} />
         </FormField>
         <FormField label="Role" hint={isAdmin ? 'The admin role cannot be changed.' : undefined}>
-          <Select disabled={isAdmin} {...register('role')}>
-            {isAdmin && <option value="ADMIN">Admin</option>}
-            <option value="CREATOR">Creator: can create trackers</option>
-            <option value="VIEWER">Viewer: read only</option>
-          </Select>
+          <FormSelect
+            control={control}
+            name="role"
+            disabled={isAdmin}
+            options={[
+              ...(isAdmin ? [{ value: 'ADMIN', label: 'Admin' }] : []),
+              { value: 'CREATOR', label: 'Creator', hint: 'Can create trackers' },
+              { value: 'VIEWER', label: 'Viewer', hint: 'Read only' },
+            ]}
+          />
         </FormField>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>

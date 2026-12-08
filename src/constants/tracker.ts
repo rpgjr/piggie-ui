@@ -21,3 +21,6 @@ export const TRACKER_ROLE_LABEL: Record<TrackerRole, string> = {
   CONTRIBUTOR: 'Contributor',
   VIEWER: 'Viewer',
 }
+
+/** The order types are listed in everywhere. */
+export const TRACKER_TYPES: TrackerType[] = ['BUDGET', 'EXPENSE', 'DEBT', 'INSTALLMENT', 'SUBSCRIPTION']

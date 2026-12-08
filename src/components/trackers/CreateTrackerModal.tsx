@@ -8,7 +8,7 @@ import { Alert } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
-import { Select } from '@/components/common/select'
+import { FormSelect, type SelectOption } from '@/components/common/select'
 import { ROUTES } from '@/constants/routes'
 import { TRACKER_TYPE_HINT, TRACKER_TYPE_LABEL } from '@/constants/tracker'
 import { useCreateTracker } from '@/hooks/useTrackers'
@@ -16,6 +16,11 @@ import type { CreateTrackerInput, TrackerType } from '@/types/tracker'
 import { applyApiError } from '@/utils/formErrors'
 
 const TYPES = Object.keys(TRACKER_TYPE_LABEL) as TrackerType[]
+const TYPE_OPTIONS: SelectOption[] = TYPES.map((t) => ({ value: t, label: TRACKER_TYPE_LABEL[t] }))
+const DIRECTION_OPTIONS: SelectOption[] = [
+  { value: 'OWED_TO_ME', label: 'They owe me' },
+  { value: 'I_OWE', label: 'I owe them' },
+]
 const day = z.string().regex(/^(|[1-9]|[12]\d|3[01])$/, 'Use a day from 1 to 31')
 
 const schema = z
@@ -101,13 +106,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
         {formError && <Alert tone="error">{formError}</Alert>}
         <FormField label="Type" error={errors.type?.message}>
-          <Select {...register('type')}>
-            {TYPES.map((t) => (
-              <option key={t} value={t}>
-                {TRACKER_TYPE_LABEL[t]}
-              </option>
-            ))}
-          </Select>
+          <FormSelect control={control} name="type" options={TYPE_OPTIONS} />
         </FormField>
         <FormField label="Name" error={errors.name?.message}>
           <Input autoComplete="off" {...register('name')} />
@@ -125,10 +124,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
         {type === 'DEBT' && (
           <>
             <FormField label="Direction" error={errors.debtDirection?.message}>
-              <Select {...register('debtDirection')}>
-                <option value="OWED_TO_ME">They owe me</option>
-                <option value="I_OWE">I owe them</option>
-              </Select>
+              <FormSelect control={control} name="debtDirection" options={DIRECTION_OPTIONS} />
             </FormField>
             <FormField label="Who is it with?" error={errors.counterpartyName?.message}>
               <Input autoComplete="off" {...register('counterpartyName')} />

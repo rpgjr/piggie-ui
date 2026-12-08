@@ -9,7 +9,7 @@ import { Alert, Spinner } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
-import { Select } from '@/components/common/select'
+import { FormSelect, Select, type SelectOption } from '@/components/common/select'
 import { TRACKER_ROLE_LABEL } from '@/constants/tracker'
 import { useAuth } from '@/hooks/useAuth'
 import { useAddMember, useChangeRole, useMembers, useRemoveMember } from '@/hooks/useTrackers'
@@ -23,6 +23,11 @@ const schema = z.object({
 })
 type Values = z.infer<typeof schema>
 type Invitable = Exclude<TrackerRole, 'OWNER'>
+
+const ROLE_OPTIONS: SelectOption<Invitable>[] = [
+  { value: 'CONTRIBUTOR', label: 'Contributor' },
+  { value: 'VIEWER', label: 'Viewer' },
+]
 
 const message = (error: unknown) => (error instanceof ApiError ? error.message : 'Could not reach the server.')
 
@@ -43,6 +48,7 @@ export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps)
   const [rowError, setRowError] = useState<string | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -95,15 +101,11 @@ export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps)
                 {isOwner && m.role !== 'OWNER' ? (
                   <Select
                     aria-label={`Role of ${m.displayName}`}
-                    className="w-36"
-                    value={m.role}
-                    onChange={(e) =>
-                      run(() => changeRole.mutateAsync({ id: tracker.id, userId: m.userId, role: e.target.value as Invitable }))
-                    }
-                  >
-                    <option value="CONTRIBUTOR">Contributor</option>
-                    <option value="VIEWER">Viewer</option>
-                  </Select>
+                    className="w-40"
+                    value={m.role as Invitable}
+                    options={ROLE_OPTIONS}
+                    onValueChange={(role) => run(() => changeRole.mutateAsync({ id: tracker.id, userId: m.userId, role }))}
+                  />
                 ) : (
                   <Badge tone={m.role === 'OWNER' ? 'primary' : 'neutral'}>{TRACKER_ROLE_LABEL[m.role]}</Badge>
                 )}
@@ -129,15 +131,12 @@ export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps)
               They need a Piggie account. Ask the admin to create one first.
             </p>
             {formError && <Alert tone="error">{formError}</Alert>}
-            <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+            <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
               <FormField label="Username" error={errors.username?.message}>
                 <Input autoComplete="off" autoCapitalize="none" spellCheck={false} {...register('username')} />
               </FormField>
               <FormField label="Role" error={errors.role?.message}>
-                <Select {...register('role')}>
-                  <option value="CONTRIBUTOR">Contributor</option>
-                  <option value="VIEWER">Viewer</option>
-                </Select>
+                <FormSelect control={control} name="role" options={ROLE_OPTIONS} />
               </FormField>
             </div>
             <div>

@@ -1,5 +1,8 @@
 export const ROUTES = {
   home: '/',
+  personal: '/personal',
+  shared: '/shared',
+  archived: '/archived',
   login: '/login',
   changePassword: '/change-password',
   adminUsers: '/admin/users',

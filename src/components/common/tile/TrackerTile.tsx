@@ -18,12 +18,12 @@ function detail(tracker: Tracker) {
   return tracker.description
 }
 
-export function TrackerCard({ tracker }: { tracker: Tracker }) {
+export function TrackerTile({ tracker }: { tracker: Tracker }) {
   const text = detail(tracker)
   return (
     <Link
       to={ROUTES.tracker(tracker.id)}
-      className="rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="block min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:bg-muted/60">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -32,6 +32,7 @@ export function TrackerCard({ tracker }: { tracker: Tracker }) {
           <div className="flex flex-wrap gap-1.5">
             <Badge tone="primary">{TRACKER_TYPE_LABEL[tracker.type]}</Badge>
             {tracker.myRole !== 'OWNER' && <Badge>{TRACKER_ROLE_LABEL[tracker.myRole]}</Badge>}
+            {tracker.archived && <Badge tone="warning">Archived</Badge>}
           </div>
         </div>
         <FiChevronRight aria-hidden size={20} className="shrink-0 text-muted-foreground" />

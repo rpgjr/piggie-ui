@@ -2,10 +2,14 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { ROUTES } from '@/constants/routes'
 import { AppLayout } from '@/layouts/AppLayout'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { TrackersLayout } from '@/layouts/TrackersLayout'
+import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
-import { MyTrackersPage } from '@/pages/trackers/MyTrackersPage'
+import { ArchivedPage } from '@/pages/trackers/ArchivedPage'
+import { PersonalPage } from '@/pages/trackers/PersonalPage'
+import { SharedPage } from '@/pages/trackers/SharedPage'
 import { TrackerPage } from '@/pages/trackers/TrackerPage'
 import { GuestOnly } from '@/routes/GuestOnly'
 import { RequireAdmin } from '@/routes/RequireAdmin'
@@ -25,7 +29,12 @@ export function AppRoutes() {
           <Route path={ROUTES.changePassword} element={<ChangePasswordPage />} />
         </Route>
         <Route element={<AppLayout />}>
-          <Route path={ROUTES.home} element={<MyTrackersPage />} />
+          <Route element={<TrackersLayout />}>
+            <Route path={ROUTES.home} element={<DashboardPage />} />
+            <Route path={ROUTES.personal} element={<PersonalPage />} />
+            <Route path={ROUTES.shared} element={<SharedPage />} />
+            <Route path={ROUTES.archived} element={<ArchivedPage />} />
+          </Route>
           <Route path={ROUTES.trackerPattern} element={<TrackerPage />} />
           <Route element={<RequireAdmin />}>
             <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />

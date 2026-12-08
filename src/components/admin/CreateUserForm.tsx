@@ -6,7 +6,7 @@ import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input, PasswordInput } from '@/components/common/input'
-import { Select } from '@/components/common/select'
+import { FormSelect } from '@/components/common/select'
 import { useCreateUser } from '@/hooks/useAdminUsers'
 import { applyApiError } from '@/utils/formErrors'
 
@@ -24,6 +24,7 @@ export function CreateUserForm() {
   const [created, setCreated] = useState<string | null>(null)
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setError,
@@ -62,10 +63,14 @@ export function CreateUserForm() {
           <PasswordInput autoComplete="new-password" {...register('password')} />
         </FormField>
         <FormField label="Role" error={errors.role?.message}>
-          <Select {...register('role')}>
-            <option value="CREATOR">Creator: can create trackers</option>
-            <option value="VIEWER">Viewer: read only</option>
-          </Select>
+          <FormSelect
+            control={control}
+            name="role"
+            options={[
+              { value: 'CREATOR', label: 'Creator', hint: 'Can create trackers' },
+              { value: 'VIEWER', label: 'Viewer', hint: 'Read only' },
+            ]}
+          />
         </FormField>
       </div>
       <div>
