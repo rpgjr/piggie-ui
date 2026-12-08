@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* shadcn-style tokens. Light is the default, dark follows the OS unless data-theme says otherwise. */
+:root {
+  --background: #f3f5f2;
+  --foreground: #15211b;
+  --card: #ffffff;
+  --card-foreground: #15211b;
+  --muted: #e9eee9;
+  --muted-foreground: #5a6b61;
+  --border: #d3ddd5;
+  --primary: #0b6b4a;
+  --primary-foreground: #ffffff;
+  --destructive: #b42318;
+  --ring: #0b6b4a;
+  --radius: 0.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0e1612;
+    --foreground: #e6efe9;
+    --card: #15211b;
+    --card-foreground: #e6efe9;
+    --muted: #1c2b23;
+    --muted-foreground: #93a89b;
+    --border: #2a3d33;
+    --primary: #4ade9a;
+    --primary-foreground: #08130d;
+    --destructive: #f97066;
+    --ring: #4ade9a;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --background: #0e1612;
+  --foreground: #e6efe9;
+  --card: #15211b;
+  --card-foreground: #e6efe9;
+  --muted: #1c2b23;
+  --muted-foreground: #93a89b;
+  --border: #2a3d33;
+  --primary: #4ade9a;
+  --primary-foreground: #08130d;
+  --destructive: #f97066;
+  --ring: #4ade9a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
