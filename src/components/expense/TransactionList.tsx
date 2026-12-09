@@ -20,8 +20,7 @@ function Row({ t, showWho, onOpen }: { t: Transaction; showWho: boolean; onOpen?
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate font-medium">{title}</span>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-          {t.categoryName && t.description && <span>{t.categoryName}</span>}
-          {showWho && <span>{t.createdByName}</span>}
+          {t.categoryName && t.categoryName !== title && <span>{t.categoryName}</span>}
           {t.spendType && <Badge>{t.spendType === 'NEED' ? 'Need' : 'Want'}</Badge>}
           {t.badChoice && (
             <Badge tone="warning" className="inline-flex items-center gap-1">
@@ -29,6 +28,7 @@ function Row({ t, showWho, onOpen }: { t: Transaction; showWho: boolean; onOpen?
             </Badge>
           )}
         </div>
+        {showWho && <span className="text-sm text-muted-foreground">Added by: {t.createdByName}</span>}
       </div>
       <span className={cn('shrink-0 font-bold tabular-nums', income && 'text-primary')}>
         {income ? '+' : '-'}
