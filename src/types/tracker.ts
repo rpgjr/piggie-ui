@@ -1,6 +1,7 @@
 export type TrackerType = 'BUDGET' | 'EXPENSE' | 'DEBT' | 'INSTALLMENT' | 'SUBSCRIPTION'
 export type TrackerScope = 'PERSONAL' | 'SHARED'
 export type TrackerRole = 'OWNER' | 'CONTRIBUTOR' | 'VIEWER'
+export type BudgetCadence = 'CUTOFF' | 'MONTHLY'
 export type DebtDirection = 'I_OWE' | 'OWED_TO_ME'
 
 export interface Tracker {
@@ -19,6 +20,7 @@ export interface Tracker {
   canEdit: boolean
   archived: boolean
   createdAt: string
+  cadence: BudgetCadence
 }
 
 export interface CreateTrackerInput {
@@ -29,6 +31,7 @@ export interface CreateTrackerInput {
   cutoffDay2?: number
   debtDirection?: DebtDirection
   counterpartyName?: string
+  cadence?: BudgetCadence
 }
 
 export interface UpdateTrackerInput {

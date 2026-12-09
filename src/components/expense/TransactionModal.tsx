@@ -8,19 +8,17 @@ import { FormField } from '@/components/common/form'
 import { FormDatePicker, Input } from '@/components/common/input'
 import { ConfirmModal, Modal } from '@/components/common/modal'
 import { FormSelect, type SelectOption } from '@/components/common/select'
-import {
-  useAddTransaction,
-  useCategories,
-  useDeleteTransaction,
-  useEditTransaction,
-} from '@/hooks/useTransactions'
+import { useAddTransaction, useUndoReimbursement, useCategories, useDeleteTransaction, useEditTransaction } from '@/hooks/useTransactions'
+import { useMembers } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
 import type { Transaction, TransactionInput } from '@/types/transaction'
-import { addDays, today } from '@/utils/dates'
+import { EntryDetails } from '@/components/expense/EntryDetails'
+import { addDays, prettyDate, today } from '@/utils/dates'
+import { MONEY_IN_SOURCES } from '@/constants/moneyIn'
 import { applyApiError } from '@/utils/formErrors'
 
-/** The Budget item choice that adds a new income item to the budget, named after what the money was. */
-const NEW_ITEM = 'new'
+/** The Paid by choice for the shared pool. A select cannot hold an empty value. */
+const POOL = 'pool'
 
 const schema = z
   .object({
@@ -31,15 +29,18 @@ const schema = z
       .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount like 150 or 150.50')
       .refine((v) => Number(v) > 0, 'Enter an amount above zero'),
     txnDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date'),
-    description: z.string().trim().min(1, 'Enter what this was').max(255, 'Use at most 255 characters'),
+    description: z.string().trim().max(255, 'Use at most 255 characters'),
     category: z.string(),
+    source: z.string(),
+    paidBy: z.string(),
     spendType: z.enum(['NONE', 'NEED', 'WANT']),
     badChoice: z.boolean(),
   })
-  // Money out needs a budget item. Money in may start a new one.
-  .refine((v) => v.type === 'INCOME' || (v.category !== '' && v.category !== NEW_ITEM), {
-    path: ['category'],
-    message: 'Choose a budget item',
+  // Money out needs a name and a budget item. Money in needs a source and nothing else.
+  .superRefine((v, ctx) => {
+    if (v.type === 'EXPENSE' && v.description === '') ctx.addIssue({ code: 'custom', path: ['description'], message: 'Enter what this was' })
+    if (v.type === 'EXPENSE' && v.category === '') ctx.addIssue({ code: 'custom', path: ['category'], message: 'Choose a budget item' })
+    if (v.type === 'INCOME' && v.source === '') ctx.addIssue({ code: 'custom', path: ['source'], message: 'Choose where it came from' })
   })
 type Values = z.infer<typeof schema>
 
@@ -74,14 +75,20 @@ interface FormProps {
   editing: Transaction | null
   range?: { from: string; to: string }
   itemIds?: number[]
+  /** A shared tracker: an expense can be paid by a member, who is then owed it back. */
+  shared: boolean
   onDone: () => void
+  /** Leave the form without saving. For an entry that goes back to its details. */
+  onCancel: () => void
 }
 
-function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormProps) {
+function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, onCancel }: FormProps) {
+  const members = useMembers(trackerId)
   const categories = useCategories(trackerId)
   const add = useAddTransaction(trackerId)
   const edit = useEditTransaction(trackerId)
   const remove = useDeleteTransaction(trackerId)
+  const undo = useUndoReimbursement(trackerId)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
 
@@ -96,11 +103,13 @@ function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormPro
   } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
-      type: editing?.type ?? 'EXPENSE',
+      type: editing?.type === 'INCOME' ? 'INCOME' : 'EXPENSE',
       amount: editing ? String(editing.amount) : '',
       txnDate: editing?.txnDate ?? clamp(today(), allowedDays(range)),
       description: editing?.description ?? '',
-      category: editing?.categoryId ? String(editing.categoryId) : editing?.type === 'INCOME' ? NEW_ITEM : '',
+      category: editing?.type === 'EXPENSE' && editing.categoryId ? String(editing.categoryId) : '',
+      paidBy: editing?.paidBy ? String(editing.paidBy) : POOL,
+      source: editing?.type === 'INCOME' ? (editing.categoryName ?? '') : 'Salary',
       spendType: editing?.spendType ?? 'NONE',
       badChoice: editing?.badChoice ?? false,
     },
@@ -109,31 +118,43 @@ function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormPro
 
   const income = type === 'INCOME'
   const items: SelectOption[] = (categories.data ?? [])
-    .filter((c) => income === (c.group === 'INCOME'))
+    .filter((c) => c.group !== 'INCOME')
     // Only the items of the budget for the cutoff being shown.
     .filter((c) => !itemIds || (c.sourceId !== null && itemIds.includes(c.sourceId)))
     .map((c) => ({ value: String(c.id), label: c.name }))
-  // Money in picks an existing income item or adds a new one. With none yet, it always adds one, so nothing is asked.
-  const options: SelectOption[] = income ? [{ value: NEW_ITEM, label: 'New item', hint: 'Added to the budget as what you typed above' }, ...items] : items
-  const showItem = income ? items.length > 0 : true
+  // An older entry may sit under a name that is not one of the fixed sources. It keeps it.
+  const legacy =
+    editing?.type === 'INCOME' && editing.categoryName && !(MONEY_IN_SOURCES as readonly string[]).includes(editing.categoryName)
+      ? editing.categoryName
+      : null
+  const sourceOptions: SelectOption[] = [...(legacy ? [legacy] : []), ...MONEY_IN_SOURCES].map((x) => ({ value: x, label: x }))
   const allowed = allowedDays(range)
+  const payerOptions: SelectOption[] = [
+    { value: POOL, label: 'Shared pool', hint: 'The balance drops now' },
+    ...(members.data ?? []).map((m) => ({ value: String(m.userId), label: m.displayName, hint: 'Paid from their pocket. The pool owes them' })),
+  ]
+  const paidBack = (editing?.reimbursedAmount ?? 0) > 0
 
-  // A category from the other kind no longer applies when the type flips.
+  // A budget item from the other kind no longer applies when the type flips.
   useEffect(() => {
     const current = getValues('category')
-    if (!options.some((o) => o.value === current)) setValue('category', income ? NEW_ITEM : '')
+    // Wait for the items to load, or a saved choice would be cleared before it could show.
+    if (income ? current !== '' : categories.isSuccess && current !== '' && !items.some((o) => o.value === current)) setValue('category', '')
   })
 
   async function onSubmit(v: Values) {
     setFormError(null)
     try {
-      const categoryId = v.category === NEW_ITEM || v.category === '' ? undefined : Number(v.category)
+      const isLegacy = v.type === 'INCOME' && v.source === legacy
+      const categoryId = v.type === 'EXPENSE' ? Number(v.category) : isLegacy ? (editing?.categoryId ?? undefined) : undefined
       const input: TransactionInput = {
         type: v.type,
         amount: Number(v.amount),
         txnDate: v.txnDate,
-        description: v.description.trim(),
+        description: v.description.trim() || undefined,
         categoryId,
+        source: v.type === 'INCOME' && !isLegacy ? v.source : undefined,
+        paidBy: shared && v.type === 'EXPENSE' && v.paidBy !== POOL ? Number(v.paidBy) : undefined,
         spendType: v.type === 'EXPENSE' && v.spendType !== 'NONE' ? v.spendType : undefined,
         badChoice: v.type === 'EXPENSE' && v.badChoice,
       }
@@ -142,6 +163,16 @@ function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormPro
       onDone()
     } catch (error) {
       setFormError(applyApiError(error, setError))
+    }
+  }
+
+  async function onUndo() {
+    if (!editing) return
+    try {
+      await undo.mutateAsync(editing.id)
+      onDone()
+    } catch (error) {
+      setFormError(error instanceof ApiError ? error.message : 'Could not reach the server.')
     }
   }
 
@@ -172,25 +203,44 @@ function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormPro
           <FormDatePicker control={control} name="txnDate" min={allowed.min} max={allowed.max} />
         </FormField>
       </div>
-      <p className="-mt-2 text-xs text-muted-foreground">Any day of this cutoff, past or up to {DAYS_AHEAD} days ahead. To log another cutoff, switch to it above.</p>
-      <FormField
-        label="What was it?"
-        required
-        hint={income ? 'For example Salary or Bonus. A new one is added to the budget under this name.' : 'For example Lunch or Jeepney.'}
-        error={errors.description?.message}
-      >
-        <Input autoComplete="off" {...register('description')} />
-      </FormField>
-      {showItem && (
-        <FormField
-          label="Budget item"
-          required={!income}
-          optional={income}
-          hint={income ? 'Pick one to add to it, or New item to add one to the budget.' : 'The items come from the budget this tracker belongs to.'}
-          error={errors.category?.message}
-        >
-          <FormSelect control={control} name="category" options={options} placeholder="Choose a budget item" />
-        </FormField>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Any day of this cutoff, past or up to {DAYS_AHEAD} days ahead. To log another cutoff, switch to it above.
+      </p>
+      {income ? (
+        <>
+          <FormField
+            label="Money in from"
+            required
+            error={errors.source?.message}
+            hint="Money in is not budgeted. It shows in the budget under this source."
+          >
+            <FormSelect control={control} name="source" options={sourceOptions} placeholder="Choose a source" />
+          </FormField>
+          <FormField label="Note" optional error={errors.description?.message}>
+            <Input autoComplete="off" {...register('description')} />
+          </FormField>
+        </>
+      ) : (
+        <>
+          <FormField label="What was it?" required hint="For example Lunch or Jeepney." error={errors.description?.message}>
+            <Input autoComplete="off" {...register('description')} />
+          </FormField>
+          {shared && (
+            <FormField
+              label="Paid by"
+              hint={
+                paidBack
+                  ? 'Part of this was already paid back, so who paid cannot change.'
+                  : 'Pick a member if they paid from their own pocket. The pool then owes them until you reimburse.'
+              }
+            >
+              <FormSelect control={control} name="paidBy" options={payerOptions} disabled={paidBack} />
+            </FormField>
+          )}
+          <FormField label="Budget item" required hint="The items come from the budget this tracker belongs to." error={errors.category?.message}>
+            <FormSelect control={control} name="category" options={items} placeholder="Choose a budget item" />
+          </FormField>
+        </>
       )}
       {categories.isSuccess && !income && items.length === 0 && (
         <Alert>This budget has no spending items yet. Add some to the budget, save it, and they will show up here.</Alert>
@@ -206,13 +256,22 @@ function TransactionForm({ trackerId, editing, range, itemIds, onDone }: FormPro
           </label>
         </>
       )}
+      {paidBack && editing && (
+        <Alert>
+          {editing.reimbursementStatus === 'REIMBURSED' ? 'Reimbursed' : 'Partly reimbursed'} to {editing.paidByName ?? 'the member'}. To change the
+          amount or who paid, undo the reimbursement first. That also undoes the other items paid in the same payout.
+          <Button variant="outline" className="mt-2" disabled={undo.isPending} onClick={onUndo}>
+            {undo.isPending ? 'Undoing…' : 'Undo reimbursement'}
+          </Button>
+        </Alert>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
-        {editing && (
+        {editing && !paidBack && (
           <Button variant="outline" className="mr-auto text-destructive" onClick={() => setConfirming(true)}>
             Delete
           </Button>
         )}
-        <Button variant="outline" onClick={onDone}>
+        <Button variant="outline" onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" disabled={busy || (!income && items.length === 0)}>
@@ -238,19 +297,57 @@ interface TransactionModalProps {
   editing: Transaction | null
   range?: { from: string; to: string }
   itemIds?: number[]
+  shared?: boolean
+  /** Whether the person can change entries. Everyone who can open one can read it. */
+  canEdit?: boolean
   onOpenChange: (open: boolean) => void
 }
 
-/** Add an entry, or edit one when `editing` is set. The form mounts fresh each time, so it never shows stale values. */
-export function TransactionModal({ trackerId, open, editing, range, itemIds, onOpenChange }: TransactionModalProps) {
+const titleOf = (t: Transaction) => t.description ?? t.categoryName ?? (t.type === 'INCOME' ? 'Money in' : 'Expense')
+
+/**
+ * Add an entry, or open one. An existing entry opens as read-only details, so nothing is changed by accident; Edit opens the
+ * form, and Delete lives only there.
+ */
+export function TransactionModal({ trackerId, open, editing, range, itemIds, shared = false, canEdit = true, onOpenChange }: TransactionModalProps) {
+  // Which entry is being edited. Closing clears it, so the same entry opens as details the next time.
+  const [editFor, setEditFor] = useState<number | null>(null)
+  const editMode = editing !== null && editFor === editing.id
+  const close = (next: boolean) => {
+    if (!next) setEditFor(null)
+    onOpenChange(next)
+  }
+
+  if (editing && !editMode) {
+    return (
+      <Modal
+        open={open}
+        onOpenChange={close}
+        size="lg"
+        title={titleOf(editing)}
+        description={`${editing.type === 'INCOME' ? 'Money in' : 'Expense'} · ${prettyDate(editing.txnDate)}`}
+      >
+        <EntryDetails entry={editing} shared={shared} canEdit={canEdit} onEdit={() => setEditFor(editing.id)} onClose={() => close(false)} />
+      </Modal>
+    )
+  }
   return (
     <Modal
       open={open}
-      onOpenChange={onOpenChange}
-      title={editing ? 'Edit entry' : 'Add an entry'}
-      description="Log what you spent or received."
+      onOpenChange={close}
+      size="lg"
+      title={editing ? titleOf(editing) : 'Add an entry'}
+      description={editing ? 'Editing this entry' : 'Log what you spent or received.'}
     >
-      <TransactionForm trackerId={trackerId} editing={editing} range={range} itemIds={itemIds} onDone={() => onOpenChange(false)} />
+      <TransactionForm
+        trackerId={trackerId}
+        editing={editing}
+        range={range}
+        itemIds={itemIds}
+        shared={shared}
+        onDone={() => close(false)}
+        onCancel={() => (editing ? setEditFor(null) : close(false))}
+      />
     </Modal>
   )
 }

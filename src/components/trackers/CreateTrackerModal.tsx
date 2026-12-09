@@ -13,6 +13,7 @@ import { ROUTES } from '@/constants/routes'
 import { TRACKER_TYPE_HINT, TRACKER_TYPE_LABEL } from '@/constants/tracker'
 import { useCreateTracker } from '@/hooks/useTrackers'
 import type { CreateTrackerInput, TrackerType } from '@/types/tracker'
+import { cn } from '@/utils/cn'
 import { applyApiError } from '@/utils/formErrors'
 
 /** An Expense tracker is made by saving a budget, so it is not offered here. */
@@ -22,6 +23,10 @@ const DIRECTION_OPTIONS: SelectOption[] = [
   { value: 'OWED_TO_ME', label: 'They owe me' },
   { value: 'I_OWE', label: 'I owe them' },
 ]
+const CADENCES: { value: 'CUTOFF' | 'MONTHLY'; label: string }[] = [
+  { value: 'CUTOFF', label: 'Per cutoff' },
+  { value: 'MONTHLY', label: 'Monthly' },
+]
 const day = z.string().regex(/^(|[1-9]|[12]\d|3[01])$/, 'Use a day from 1 to 31')
 
 const schema = z
@@ -29,6 +34,7 @@ const schema = z
     name: z.string().trim().min(1, 'Enter a name').max(100, 'Use at most 100 characters'),
     type: z.enum(['BUDGET', 'DEBT', 'INSTALLMENT', 'SUBSCRIPTION']),
     description: z.string().max(255, 'Use at most 255 characters'),
+    cadence: z.enum(['CUTOFF', 'MONTHLY']),
     cutoffDay1: day,
     cutoffDay2: day,
     debtDirection: z.enum(['I_OWE', 'OWED_TO_ME']),
@@ -38,7 +44,7 @@ const schema = z
     if (v.type === 'DEBT' && !v.counterpartyName.trim()) {
       ctx.addIssue({ code: 'custom', path: ['counterpartyName'], message: 'Enter who this debt is with' })
     }
-    if (v.type === 'BUDGET' && v.cutoffDay1 && v.cutoffDay2 && Number(v.cutoffDay1) >= Number(v.cutoffDay2)) {
+    if (v.type === 'BUDGET' && v.cadence === 'CUTOFF' && v.cutoffDay1 && v.cutoffDay2 && Number(v.cutoffDay1) >= Number(v.cutoffDay2)) {
       ctx.addIssue({ code: 'custom', path: ['cutoffDay2'], message: 'Must come after the first cutoff' })
     }
   })
@@ -48,8 +54,11 @@ function toInput(v: Values): CreateTrackerInput {
   const input: CreateTrackerInput = { name: v.name.trim(), type: v.type }
   if (v.description.trim()) input.description = v.description.trim()
   if (v.type === 'BUDGET') {
-    if (v.cutoffDay1) input.cutoffDay1 = Number(v.cutoffDay1)
-    if (v.cutoffDay2) input.cutoffDay2 = Number(v.cutoffDay2)
+    input.cadence = v.cadence
+    if (v.cadence === 'CUTOFF') {
+      if (v.cutoffDay1) input.cutoffDay1 = Number(v.cutoffDay1)
+      if (v.cutoffDay2) input.cutoffDay2 = Number(v.cutoffDay2)
+    }
   }
   if (v.type === 'DEBT') {
     input.debtDirection = v.debtDirection
@@ -66,6 +75,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
     register,
     handleSubmit,
     control,
+    setValue,
     reset,
     setError,
     formState: { errors },
@@ -75,6 +85,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
       name: '',
       type: 'BUDGET',
       description: '',
+      cadence: 'CUTOFF',
       cutoffDay1: '',
       cutoffDay2: '',
       debtDirection: 'OWED_TO_ME',
@@ -82,6 +93,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
     },
   })
   const type = useWatch({ control, name: 'type' })
+  const cadence = useWatch({ control, name: 'cadence' })
 
   function close(next: boolean) {
     if (!next) {
@@ -113,14 +125,36 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
           <Input autoComplete="off" {...register('name')} />
         </FormField>
         {type === 'BUDGET' && (
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label="First cutoff day" hint="Default 15." error={errors.cutoffDay1?.message}>
-              <Input inputMode="numeric" placeholder="15" {...register('cutoffDay1')} />
+          <>
+            <FormField label="Made" hint={cadence === 'MONTHLY' ? 'One budget for each whole month.' : 'A budget for each cutoff, two a month.'}>
+              <div role="group" aria-label="How often the budget is made" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+                {CADENCES.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={cadence === c.value}
+                    onClick={() => setValue('cadence', c.value)}
+                    className={cn(
+                      'min-h-11 rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring',
+                      cadence === c.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
             </FormField>
-            <FormField label="Second cutoff day" hint="Default 30." error={errors.cutoffDay2?.message}>
-              <Input inputMode="numeric" placeholder="30" {...register('cutoffDay2')} />
-            </FormField>
-          </div>
+            {cadence === 'CUTOFF' && (
+              <div className="grid grid-cols-2 gap-3">
+                <FormField label="First cutoff day" hint="Default 15." error={errors.cutoffDay1?.message}>
+                  <Input inputMode="numeric" placeholder="15" {...register('cutoffDay1')} />
+                </FormField>
+                <FormField label="Second cutoff day" hint="Default 30." error={errors.cutoffDay2?.message}>
+                  <Input inputMode="numeric" placeholder="30" {...register('cutoffDay2')} />
+                </FormField>
+              </div>
+            )}
+          </>
         )}
         {type === 'DEBT' && (
           <>

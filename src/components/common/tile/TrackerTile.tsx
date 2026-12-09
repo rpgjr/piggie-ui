@@ -7,6 +7,7 @@ import { TRACKER_ROLE_LABEL, TRACKER_TYPE_LABEL } from '@/constants/tracker'
 import type { Tracker } from '@/types/tracker'
 
 function detail(tracker: Tracker) {
+  if (tracker.type === 'BUDGET' && tracker.cadence === 'MONTHLY') return 'One budget a month'
   if (tracker.type === 'BUDGET' && tracker.cutoffDay1 && tracker.cutoffDay2) {
     return `Cutoffs on the ${tracker.cutoffDay1}th and ${tracker.cutoffDay2}th`
   }

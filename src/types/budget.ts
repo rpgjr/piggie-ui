@@ -22,7 +22,8 @@ export interface PeriodRepeat {
 }
 
 export interface PeriodLine {
-  itemId: number
+  /** Null for money in: it is not an item, only what was received from a source. */
+  itemId: number | null
   name: string
   planned: number
 }

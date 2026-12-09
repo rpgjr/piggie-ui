@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import type { ReactNode } from 'react'
 import { FiX } from 'react-icons/fi'
+import { cn } from '@/utils/cn'
 
 interface ModalProps {
   open: boolean
@@ -8,16 +9,21 @@ interface ModalProps {
   title: string
   description?: string
   children: ReactNode
+  /** Wide gives a form or a set of details more room. */
+  size?: 'md' | 'lg'
 }
 
 /** Radix Dialog: focus is trapped, Escape closes it and focus returns to the button that opened it. */
-export function Modal({ open, onOpenChange, title, description, children }: ModalProps) {
+export function Modal({ open, onOpenChange, title, description, children, size = 'md' }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl sm:p-6"
+          className={cn(
+            'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl sm:p-6',
+            size === 'lg' ? 'max-w-xl' : 'max-w-md',
+          )}
         >
           <div className="mb-4 flex items-start justify-between gap-3">
             <div className="flex flex-col gap-1">

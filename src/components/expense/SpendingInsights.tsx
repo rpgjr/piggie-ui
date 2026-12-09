@@ -1,5 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card'
 import { cn } from '@/utils/cn'
+import { shortDay } from '@/utils/dates'
 import { formatPeso } from '@/utils/money'
 import type { Summary } from '@/types/transaction'
 
@@ -9,11 +10,15 @@ export function SpendingInsights({ summary }: { summary: Summary }) {
   const biggest = Math.max(...summary.byCategory.map((c) => Math.max(c.total, c.limit ?? 0)), 1)
   const tagged = summary.needTotal + summary.wantTotal
   const needShare = tagged === 0 ? 0 : (summary.needTotal / tagged) * 100
+  // Below a wide screen the two cards sit side by side and scroll sideways, each snapping into place.
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Card className="min-w-0">
+    <div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-2 lg:overflow-visible lg:pb-0">
+      <Card className="w-[88%] shrink-0 snap-start sm:w-[70%] lg:w-auto lg:min-w-0">
         <CardHeader>
           <CardTitle>Spent against the budget</CardTitle>
+          {summary.progressFrom && (
+            <CardDescription>Counted from {shortDay(summary.progressFrom)}, because this budget covers the whole month.</CardDescription>
+          )}
         </CardHeader>
         <CardContent>
           <ul className="flex flex-col gap-3">
@@ -41,7 +46,7 @@ export function SpendingInsights({ summary }: { summary: Summary }) {
           </ul>
         </CardContent>
       </Card>
-      <Card className="min-w-0">
+      <Card className="w-[88%] shrink-0 snap-start sm:w-[70%] lg:w-auto lg:min-w-0">
         <CardHeader>
           <CardTitle>Needs and wants</CardTitle>
           <CardDescription>Tag an expense as a need or a want when you add it.</CardDescription>

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DASHBOARD_KEY } from '@/hooks/useDashboard'
 import { transactionService } from '@/services/transactionService'
-import type { CategoryGroup, TransactionInput } from '@/types/transaction'
+import type { CategoryGroup, ReimburseInput, TransactionInput } from '@/types/transaction'
 
 /** All of a tracker's ledger queries start with ['ledger', trackerId], so one invalidation refreshes them together. */
 const ledger = (trackerId: number) => ['ledger', trackerId]
@@ -22,6 +22,9 @@ export const useSummary = (trackerId: number, from: string, to: string) =>
 
 export const useCategories = (trackerId: number) =>
   useQuery({ queryKey: [...ledger(trackerId), 'categories'], queryFn: () => transactionService.categories(trackerId) })
+
+export const useOwed = (trackerId: number, enabled: boolean) =>
+  useQuery({ queryKey: [...ledger(trackerId), 'owed'], queryFn: () => transactionService.owed(trackerId), enabled })
 
 function useLedgerMutation<V, R>(trackerId: number, fn: (vars: V) => Promise<R>, success?: string) {
   const queryClient = useQueryClient()
@@ -51,3 +54,7 @@ export const useAddCategory = (trackerId: number) =>
     transactionService.createCategory(trackerId, name, group),
     'Category added',
   )
+export const useReimburse = (trackerId: number) =>
+  useLedgerMutation(trackerId, (input: ReimburseInput) => transactionService.reimburse(trackerId, input), 'Payout posted')
+export const useUndoReimbursement = (trackerId: number) =>
+  useLedgerMutation(trackerId, (expenseId: number) => transactionService.undoReimbursement(trackerId, expenseId), 'Reimbursement undone')

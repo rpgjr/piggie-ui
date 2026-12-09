@@ -18,12 +18,15 @@ export function CutoffBar({
   cutoffDay1,
   onChange,
   hint,
+  monthly = false,
 }: {
   value: Cutoff
   cutoffDay1: number
   onChange: (c: Cutoff) => void
   /** A note shown as a tooltip on the cutoff that is open. */
   hint?: string
+  /** A monthly budget has no cutoffs, so only the month is picked. */
+  monthly?: boolean
 }) {
   function shift(by: number) {
     const d = new Date(value.year, value.month0 + by, 1)
@@ -42,6 +45,7 @@ export function CutoffBar({
           <FiChevronRight aria-hidden size={22} />
         </button>
       </div>
+      {!monthly && (
       <div role="group" aria-label="Cutoff" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
         {([1, 2] as const).map((slot) => {
           const r = cutoffRange(value.year, value.month0, cutoffDay1, slot)
@@ -71,6 +75,7 @@ export function CutoffBar({
           )
         })}
       </div>
+      )}
     </div>
   )
 }

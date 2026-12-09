@@ -75,7 +75,7 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
         input: {
           name: v.name.trim(),
           description: v.description.trim(),
-          ...(tracker.type === 'BUDGET' && v.cutoffDay1 ? { cutoffDay1: Number(v.cutoffDay1), cutoffDay2: Number(v.cutoffDay2) } : {}),
+          ...(tracker.type === 'BUDGET' && tracker.cadence !== 'MONTHLY' && v.cutoffDay1 ? { cutoffDay1: Number(v.cutoffDay1), cutoffDay2: Number(v.cutoffDay2) } : {}),
           ...(tracker.type === 'DEBT' ? { counterpartyName: v.counterpartyName.trim() } : {}),
         },
       })
@@ -104,7 +104,11 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
           <Input autoComplete="off" disabled={!editable} {...register('description')} />
         </FormField>
 
-        {tracker.type === 'BUDGET' && (
+        {tracker.type === 'BUDGET' && tracker.cadence === 'MONTHLY' && (
+          <p className="text-sm text-muted-foreground">This budget is made once a month, so it has no cutoff days. Its expense tracker can still be viewed by cutoff.</p>
+        )}
+
+        {tracker.type === 'BUDGET' && tracker.cadence !== 'MONTHLY' && (
           <div className="flex flex-col gap-2">
             <div className="grid grid-cols-2 gap-3">
               <FormField label="First cutoff day" error={errors.cutoffDay1?.message}>

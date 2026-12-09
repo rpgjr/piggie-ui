@@ -12,7 +12,7 @@ const STATE: Record<SaveState, { label: string; tone: 'primary' | 'warning' | 'n
 }
 
 /** The sheet's summary for one cutoff: each section's total, then the excess that is left over. */
-export function BudgetSummary({ totals, state, children }: { totals: BudgetTotals; state: SaveState; children?: React.ReactNode }) {
+export function BudgetSummary({ totals, state, monthly = false, children }: { totals: BudgetTotals; state: SaveState; monthly?: boolean; children?: React.ReactNode }) {
   const rows = [
     { label: 'Income', value: totals.income },
     { label: 'Savings', value: totals.savings },
@@ -24,7 +24,7 @@ export function BudgetSummary({ totals, state, children }: { totals: BudgetTotal
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 text-card-foreground">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">This cutoff</h2>
+        <h2 className="text-base font-semibold">{monthly ? 'This month' : 'This cutoff'}</h2>
         <Badge tone={STATE[state].tone}>{STATE[state].label}</Badge>
       </div>
       <dl className="grid grid-cols-2 gap-x-6 text-sm lg:grid-cols-1">

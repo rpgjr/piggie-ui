@@ -12,8 +12,11 @@ import { TRACKER_ROLE_LABEL, TRACKER_TYPE_LABEL } from '@/constants/tracker'
 import { useTracker } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
 
-const headerButton =
-  'inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const headerButtonBase =
+  'inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+const headerButton = `${headerButtonBase} px-4`
+/** A square icon-only button for a phone. */
+const headerIconButton = `${headerButtonBase} w-11 shrink-0 justify-center`
 
 export function TrackerPage() {
   const id = Number(useParams().id)
@@ -44,11 +47,31 @@ export function TrackerPage() {
       ? { to: ROUTES.shared, label: 'Shared' }
       : { to: ROUTES.personal, label: 'Personal' }
 
+  // On a phone the actions sit on the same row as the back link and Settings is only an icon. From sm up they sit beside the title.
+  const actions = (compact: boolean) => (
+    <div className={compact ? 'flex items-center gap-2 sm:hidden' : 'hidden flex-wrap gap-2 sm:flex'}>
+      {t.type === 'EXPENSE' && t.parentTrackerId && (
+        <Link
+          to={`${ROUTES.tracker(t.parentTrackerId)}${search}`}
+          className={`${headerButton} border-primary/40 bg-primary/15 text-primary hover:bg-primary/25`}
+        >
+          <FiArrowLeft aria-hidden size={18} /> Budget
+        </Link>
+      )}
+      <Link to={ROUTES.trackerSettings(t.id)} aria-label={compact ? 'Settings' : undefined} className={compact ? headerIconButton : headerButton}>
+        <FiSettings aria-hidden size={compact ? 28 : 18} /> {!compact && 'Settings'}
+      </Link>
+    </div>
+  )
+
   return (
     <section className="flex flex-col gap-5">
-      <Link to={back.to} className="inline-flex h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <FiArrowLeft aria-hidden /> {back.label}
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link to={back.to} className="inline-flex h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+          <FiArrowLeft aria-hidden /> {back.label}
+        </Link>
+        {actions(true)}
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
           <h1 className="break-words text-2xl font-bold">{t.name}</h1>
@@ -60,16 +83,7 @@ export function TrackerPage() {
           </div>
           {t.description && <p className="text-muted-foreground">{t.description}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
-          {t.type === 'EXPENSE' && t.parentTrackerId && (
-            <Link to={`${ROUTES.tracker(t.parentTrackerId)}${search}`} className={headerButton}>
-              <FiArrowLeft aria-hidden size={18} /> Budget
-            </Link>
-          )}
-          <Link to={ROUTES.trackerSettings(t.id)} className={headerButton}>
-            <FiSettings aria-hidden size={18} /> Settings
-          </Link>
-        </div>
+        {actions(false)}
       </div>
       {!t.canEdit && <Alert>You can view this tracker but not change it.</Alert>}
       {t.type === 'BUDGET' && <BudgetView tracker={t} />}

@@ -19,6 +19,8 @@ const iconButton =
   'flex size-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring'
 
 interface BudgetSectionCardProps {
+  /** A monthly budget says month where a per-cutoff one says cutoff. */
+  monthly?: boolean
   section: PeriodSection
   /** This section's items as they are on screen. Nothing here is saved until Save budget. */
   items: DraftItem[]
@@ -78,7 +80,7 @@ function AddItemRow({ onAdd, onClose }: { onAdd: (name: string, amount: string) 
 }
 
 /** One section of this cutoff's budget: a header with its total, one row per item, and a way to add another. */
-export function BudgetSectionCard({ section, items, canEdit, total, onAmount, onName, onAddItem, onRemoveItem, onRemoveSection }: BudgetSectionCardProps) {
+export function BudgetSectionCard({ monthly = false, section, items, canEdit, total, onAmount, onName, onAddItem, onRemoveItem, onRemoveSection }: BudgetSectionCardProps) {
   const [adding, setAdding] = useState(false)
 
   return (
@@ -98,8 +100,18 @@ export function BudgetSectionCard({ section, items, canEdit, total, onAmount, on
         )}
       </header>
 
-      {items.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">No items in this cutoff yet.</p>
+      {section.kind === 'INCOME' ? (
+        <ul className="divide-y divide-border">
+          {section.lines.map((line) => (
+            <li key={line.name} className="flex min-h-11 items-center justify-between gap-2 px-4 py-2 text-[15px]">
+              <span className={line.planned > 0 ? '' : 'text-muted-foreground'}>{line.name}</span>
+              <span className={`tabular-nums ${line.planned > 0 ? 'font-medium' : 'text-muted-foreground'}`}>{formatPeso(line.planned)}</span>
+            </li>
+          ))}
+          <li className="px-4 py-2 text-xs text-muted-foreground">Not budgeted. This is what was received, logged in the expense tracker.</li>
+        </ul>
+      ) : items.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground">No items in this {monthly ? 'month' : 'cutoff'} yet.</p>
       ) : (
         <ul className="divide-y divide-border">
           {items.map((item) => (
@@ -133,7 +145,7 @@ export function BudgetSectionCard({ section, items, canEdit, total, onAmount, on
         </ul>
       )}
 
-      {canEdit &&
+      {canEdit && section.kind !== 'INCOME' &&
         (adding ? (
           <AddItemRow onAdd={(name, amount) => onAddItem(section.id, name, amount)} onClose={() => setAdding(false)} />
         ) : (

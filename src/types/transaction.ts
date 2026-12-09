@@ -1,4 +1,5 @@
-export type TransactionType = 'INCOME' | 'EXPENSE'
+export type TransactionType = 'INCOME' | 'EXPENSE' | 'REIMBURSEMENT'
+export type ReimbursementStatus = 'NOT_NEEDED' | 'PENDING' | 'PARTIAL' | 'REIMBURSED'
 export type SpendType = 'NEED' | 'WANT'
 export type CategoryGroup = 'INCOME' | 'SAVINGS' | 'EXPENSE' | 'ALLOWANCE' | 'CUSTOM'
 
@@ -25,6 +26,13 @@ export interface Transaction {
   createdBy: number
   createdByName: string
   createdAt: string
+  /** The member who paid from their own pocket, or null for the shared pool. */
+  paidBy: number | null
+  paidByName: string | null
+  reimbursementStatus: ReimbursementStatus
+  reimbursedAmount: number
+  /** The day of the last payout that paid this back. */
+  reimbursedOn: string | null
 }
 
 export interface TransactionInput {
@@ -33,6 +41,10 @@ export interface TransactionInput {
   txnDate: string
   description?: string
   categoryId?: number
+  /** Money in: where it came from, one of the fixed sources. */
+  source?: string
+  /** Expenses in a shared tracker: the member who paid. Leave out for the shared pool. */
+  paidBy?: number
   spendType?: SpendType
   badChoice: boolean
   note?: string
@@ -56,4 +68,28 @@ export interface Summary {
   wantTotal: number
   badChoiceTotal: number
   byCategory: CategoryTotal[]
+  /** Set when the progress bars count from an earlier day than the range (the second cutoff of a monthly budget). */
+  progressFrom: string | null
+  /** What the shared pool still owes members who paid from their own pocket. */
+  owedToMembers: number
+}
+
+export interface OwedItem {
+  expenseId: number
+  txnDate: string
+  description: string | null
+  spendType: SpendType | null
+  amount: number
+  owed: number
+}
+
+export interface Owed {
+  userId: number
+  name: string
+  total: number
+  items: OwedItem[]
+}
+
+export interface ReimburseInput {
+  payouts: { userId: number; items: { expenseId: number; amount: number }[] }[]
 }
