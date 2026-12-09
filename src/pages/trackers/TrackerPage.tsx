@@ -5,6 +5,7 @@ import { Badge } from '@/components/common/badge'
 import { Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { ConfirmModal } from '@/components/common/modal'
+import { ExpenseView } from '@/components/expense/ExpenseView'
 import { MembersModal } from '@/components/members/MembersModal'
 import { ROUTES } from '@/constants/routes'
 import { TRACKER_ROLE_LABEL, TRACKER_TYPE_LABEL } from '@/constants/tracker'
@@ -91,9 +92,13 @@ export function TrackerPage() {
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       {!t.canEdit && <Alert>You can view this tracker but not change it.</Alert>}
-      <div className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
-        Transactions and totals for this tracker come next.
-      </div>
+      {t.type === 'EXPENSE' ? (
+        <ExpenseView tracker={t} />
+      ) : (
+        <div className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
+          This kind of tracker does not take entries yet. Expense trackers do.
+        </div>
+      )}
       <MembersModal tracker={t} open={membersOpen} onOpenChange={setMembersOpen} />
       <ConfirmModal
         open={archiving}

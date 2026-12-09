@@ -1,0 +1,67 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card'
+import { formatPeso } from '@/utils/money'
+import type { Summary } from '@/types/transaction'
+
+/** Where the money went: by category, plus the needs and wants split and the bad choices. */
+export function SpendingInsights({ summary }: { summary: Summary }) {
+  if (summary.expense === 0) return null
+  const biggest = Math.max(...summary.byCategory.map((c) => c.total), 1)
+  const tagged = summary.needTotal + summary.wantTotal
+  const needShare = tagged === 0 ? 0 : (summary.needTotal / tagged) * 100
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>By category</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ul className="flex flex-col gap-3">
+            {summary.byCategory.map((c) => (
+              <li key={c.categoryId ?? 'none'} className="flex flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2 text-sm">
+                  <span className="truncate font-medium">{c.name}</span>
+                  <span className="tabular-nums text-muted-foreground">{formatPeso(c.total)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                  <div className="h-full bg-primary" style={{ width: `${(c.total / biggest) * 100}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>Needs and wants</CardTitle>
+          <CardDescription>Tag an expense as a need or a want when you add it.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {tagged === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing is tagged in this period yet.</p>
+          ) : (
+            <>
+              <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
+                <div className="bg-primary" style={{ width: `${needShare}%` }} />
+                <div className="bg-primary/40" style={{ width: `${100 - needShare}%` }} />
+              </div>
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">Needs</dt>
+                  <dd className="text-lg font-bold tabular-nums">{formatPeso(summary.needTotal)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Wants</dt>
+                  <dd className="text-lg font-bold tabular-nums">{formatPeso(summary.wantTotal)}</dd>
+                </div>
+              </dl>
+            </>
+          )}
+          <div className="flex items-baseline justify-between gap-2 border-t border-border pt-3 text-sm">
+            <span className="text-muted-foreground">Bad choices</span>
+            <span className="font-bold tabular-nums">{formatPeso(summary.badChoiceTotal)}</span>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

@@ -58,5 +58,6 @@ export const http = {
   get: <T>(path: string) => api<T>(path),
   post: <T>(path: string, data?: unknown) => api<T>(path, { method: 'POST', body: body(data) }),
   patch: <T>(path: string, data?: unknown) => api<T>(path, { method: 'PATCH', body: body(data) }),
+  put: <T>(path: string, data?: unknown) => api<T>(path, { method: 'PUT', body: body(data) }),
   del: <T>(path: string) => api<T>(path, { method: 'DELETE' }),
 }
