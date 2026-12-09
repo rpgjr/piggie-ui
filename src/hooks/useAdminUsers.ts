@@ -8,16 +8,17 @@ export function useAdminUsers() {
   return useQuery({ queryKey: KEY, queryFn: userService.list })
 }
 
-function useRefreshingMutation<V, R>(fn: (vars: V) => Promise<R>) {
+function useRefreshingMutation<V, R>(fn: (vars: V) => Promise<R>, success?: string) {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn: fn, onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }) })
+  return useMutation({ mutationFn: fn, meta: { success }, onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }) })
 }
 
-export const useCreateUser = () => useRefreshingMutation(userService.create)
+export const useCreateUser = () => useRefreshingMutation(userService.create, 'User created')
 export const useUpdateUser = () =>
-  useRefreshingMutation(({ id, input }: { id: number; input: UpdateUserInput }) => userService.update(id, input))
+  useRefreshingMutation(({ id, input }: { id: number; input: UpdateUserInput }) => userService.update(id, input), 'User updated')
 export const useResetPassword = () =>
   useRefreshingMutation(({ id, password }: { id: number; password: string }) =>
     userService.resetPassword(id, password),
+    'Password reset',
   )
-export const useRemoveUser = () => useRefreshingMutation((id: number) => userService.remove(id))
+export const useRemoveUser = () => useRefreshingMutation((id: number) => userService.remove(id), 'User removed')

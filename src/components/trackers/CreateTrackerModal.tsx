@@ -15,7 +15,8 @@ import { useCreateTracker } from '@/hooks/useTrackers'
 import type { CreateTrackerInput, TrackerType } from '@/types/tracker'
 import { applyApiError } from '@/utils/formErrors'
 
-const TYPES = Object.keys(TRACKER_TYPE_LABEL) as TrackerType[]
+/** An Expense tracker is made by saving a budget, so it is not offered here. */
+const TYPES = (Object.keys(TRACKER_TYPE_LABEL) as TrackerType[]).filter((t) => t !== 'EXPENSE')
 const TYPE_OPTIONS: SelectOption[] = TYPES.map((t) => ({ value: t, label: TRACKER_TYPE_LABEL[t] }))
 const DIRECTION_OPTIONS: SelectOption[] = [
   { value: 'OWED_TO_ME', label: 'They owe me' },
@@ -26,7 +27,7 @@ const day = z.string().regex(/^(|[1-9]|[12]\d|3[01])$/, 'Use a day from 1 to 31'
 const schema = z
   .object({
     name: z.string().trim().min(1, 'Enter a name').max(100, 'Use at most 100 characters'),
-    type: z.enum(['BUDGET', 'EXPENSE', 'DEBT', 'INSTALLMENT', 'SUBSCRIPTION']),
+    type: z.enum(['BUDGET', 'DEBT', 'INSTALLMENT', 'SUBSCRIPTION']),
     description: z.string().max(255, 'Use at most 255 characters'),
     cutoffDay1: day,
     cutoffDay2: day,
@@ -72,7 +73,7 @@ export function CreateTrackerModal({ open, onOpenChange }: { open: boolean; onOp
     resolver: zodResolver(schema),
     defaultValues: {
       name: '',
-      type: 'EXPENSE',
+      type: 'BUDGET',
       description: '',
       cutoffDay1: '',
       cutoffDay2: '',

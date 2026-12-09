@@ -1,25 +1,25 @@
-import { useState } from 'react'
-import { FiArchive, FiArrowLeft, FiRotateCcw, FiUsers } from 'react-icons/fi'
-import { Link, useParams } from 'react-router-dom'
+import { FiArrowLeft, FiSettings } from 'react-icons/fi'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { Badge } from '@/components/common/badge'
-import { Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
-import { ConfirmModal } from '@/components/common/modal'
+import { BudgetView } from '@/components/budget/BudgetView'
+import { DebtView } from '@/components/debt/DebtView'
 import { ExpenseView } from '@/components/expense/ExpenseView'
-import { MembersModal } from '@/components/members/MembersModal'
+import { InstallmentView } from '@/components/installment/InstallmentView'
+import { SubscriptionView } from '@/components/subscription/SubscriptionView'
 import { ROUTES } from '@/constants/routes'
 import { TRACKER_ROLE_LABEL, TRACKER_TYPE_LABEL } from '@/constants/tracker'
-import { useArchiveTracker, useRestoreTracker, useTracker } from '@/hooks/useTrackers'
+import { useTracker } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
+
+const headerButton =
+  'inline-flex h-11 items-center gap-2 rounded-lg border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
 
 export function TrackerPage() {
   const id = Number(useParams().id)
+  // The cutoff being looked at (?month=&slot=) goes with the link, so the budget opens on the same one.
+  const { search } = useLocation()
   const tracker = useTracker(id)
-  const archive = useArchiveTracker()
-  const restore = useRestoreTracker()
-  const [membersOpen, setMembersOpen] = useState(false)
-  const [archiving, setArchiving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   if (tracker.isPending) return <Spinner label="Loading tracker" />
   if (tracker.isError || !tracker.data) {
@@ -37,31 +37,17 @@ export function TrackerPage() {
   }
 
   const t = tracker.data
-  const isOwner = t.myRole === 'OWNER'
-
-  async function onArchive() {
-    setError(null)
-    try {
-      await archive.mutateAsync(t.id)
-      setArchiving(false)
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not reach the server.')
-    }
-  }
-
-  async function onRestore() {
-    setError(null)
-    try {
-      await restore.mutateAsync(t.id)
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not reach the server.')
-    }
-  }
+  // Back goes to the list the tracker lives in, not to the dashboard.
+  const back = t.archived
+    ? { to: ROUTES.archived, label: 'Archived' }
+    : t.scope === 'SHARED'
+      ? { to: ROUTES.shared, label: 'Shared' }
+      : { to: ROUTES.personal, label: 'Personal' }
 
   return (
     <section className="flex flex-col gap-5">
-      <Link to={ROUTES.home} className="inline-flex h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <FiArrowLeft aria-hidden /> All trackers
+      <Link to={back.to} className="inline-flex h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+        <FiArrowLeft aria-hidden /> {back.label}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-2">
@@ -74,42 +60,23 @@ export function TrackerPage() {
           </div>
           {t.description && <p className="text-muted-foreground">{t.description}</p>}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => setMembersOpen(true)}>
-            <FiUsers aria-hidden size={18} /> Members
-          </Button>
-          {isOwner &&
-            (t.archived ? (
-              <Button variant="outline" onClick={onRestore} disabled={restore.isPending}>
-                <FiRotateCcw aria-hidden size={18} /> Restore
-              </Button>
-            ) : (
-              <Button variant="outline" onClick={() => setArchiving(true)}>
-                <FiArchive aria-hidden size={18} /> Archive
-              </Button>
-            ))}
+        <div className="flex flex-wrap gap-2">
+          {t.type === 'EXPENSE' && t.parentTrackerId && (
+            <Link to={`${ROUTES.tracker(t.parentTrackerId)}${search}`} className={headerButton}>
+              <FiArrowLeft aria-hidden size={18} /> Budget
+            </Link>
+          )}
+          <Link to={ROUTES.trackerSettings(t.id)} className={headerButton}>
+            <FiSettings aria-hidden size={18} /> Settings
+          </Link>
         </div>
       </div>
-      {error && <Alert tone="error">{error}</Alert>}
       {!t.canEdit && <Alert>You can view this tracker but not change it.</Alert>}
-      {t.type === 'EXPENSE' ? (
-        <ExpenseView tracker={t} />
-      ) : (
-        <div className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
-          This kind of tracker does not take entries yet. Expense trackers do.
-        </div>
-      )}
-      <MembersModal tracker={t} open={membersOpen} onOpenChange={setMembersOpen} />
-      <ConfirmModal
-        open={archiving}
-        onOpenChange={setArchiving}
-        title="Archive this tracker?"
-        description="It moves to Archived. Nothing is deleted, and you can restore it."
-        confirmLabel="Archive"
-        busy={archive.isPending}
-        error={error}
-        onConfirm={onArchive}
-      />
+      {t.type === 'BUDGET' && <BudgetView tracker={t} />}
+      {t.type === 'EXPENSE' && <ExpenseView tracker={t} />}
+      {t.type === 'DEBT' && <DebtView tracker={t} />}
+      {t.type === 'INSTALLMENT' && <InstallmentView tracker={t} />}
+      {t.type === 'SUBSCRIPTION' && <SubscriptionView tracker={t} />}
     </section>
   )
 }

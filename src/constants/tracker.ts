@@ -9,8 +9,8 @@ export const TRACKER_TYPE_LABEL: Record<TrackerType, string> = {
 }
 
 export const TRACKER_TYPE_HINT: Record<TrackerType, string> = {
-  BUDGET: 'Plan the month with a 15th and 30th cutoff.',
-  EXPENSE: 'A running log, such as a shared pool.',
+  BUDGET: 'Plan each cutoff. Saving a budget creates the expense tracker you log spending in.',
+  EXPENSE: 'Made for you when you save a budget.',
   DEBT: 'Money between you and one person.',
   INSTALLMENT: 'A purchase paid in parts.',
   SUBSCRIPTION: 'Netflix, Spotify and other recurring services.',

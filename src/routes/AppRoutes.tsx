@@ -11,6 +11,7 @@ import { ArchivedPage } from '@/pages/trackers/ArchivedPage'
 import { PersonalPage } from '@/pages/trackers/PersonalPage'
 import { SharedPage } from '@/pages/trackers/SharedPage'
 import { TrackerPage } from '@/pages/trackers/TrackerPage'
+import { TrackerSettingsPage } from '@/pages/trackers/TrackerSettingsPage'
 import { GuestOnly } from '@/routes/GuestOnly'
 import { RequireAdmin } from '@/routes/RequireAdmin'
 import { RequireAuth } from '@/routes/RequireAuth'
@@ -36,6 +37,7 @@ export function AppRoutes() {
             <Route path={ROUTES.archived} element={<ArchivedPage />} />
           </Route>
           <Route path={ROUTES.trackerPattern} element={<TrackerPage />} />
+          <Route path={ROUTES.trackerSettingsPattern} element={<TrackerSettingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />
           </Route>

@@ -8,7 +8,6 @@ import { Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input } from '@/components/common/input'
-import { Modal } from '@/components/common/modal'
 import { FormSelect, Select, type SelectOption } from '@/components/common/select'
 import { TRACKER_ROLE_LABEL } from '@/constants/tracker'
 import { useAuth } from '@/hooks/useAuth'
@@ -31,15 +30,11 @@ const ROLE_OPTIONS: SelectOption<Invitable>[] = [
 
 const message = (error: unknown) => (error instanceof ApiError ? error.message : 'Could not reach the server.')
 
-interface MembersModalProps {
-  tracker: Tracker
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}
-
-export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps) {
+/** Who can open this tracker and what they can do. Lives on the Settings page. */
+export function MembersPanel({ tracker }: { tracker: Tracker }) {
   const { user } = useAuth()
-  const isOwner = tracker.myRole === 'OWNER'
+  const linked = tracker.parentTrackerId !== null
+  const isOwner = tracker.myRole === 'OWNER' && !linked
   const members = useMembers(tracker.id)
   const add = useAddMember()
   const changeRole = useChangeRole()
@@ -75,20 +70,15 @@ export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps)
   }
 
   return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Members"
-      description="Contributors can add and edit. Viewers can only look."
-    >
-      <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
+        {linked && <Alert>The members of an expense tracker follow its budget. Change them on the budget.</Alert>}
         {rowError && <Alert tone="error">{rowError}</Alert>}
         {members.isPending && <Spinner label="Loading members" />}
         {members.isError && <Alert tone="error">{message(members.error)}</Alert>}
         <ul className="flex flex-col divide-y divide-border">
           {members.data?.map((m) => {
             const isMe = m.userId === user?.id
-            const canRemove = m.role !== 'OWNER' && (isOwner || isMe)
+            const canRemove = !linked && m.role !== 'OWNER' && (isOwner || isMe)
             return (
               <li key={m.userId} className="flex flex-wrap items-center gap-2 py-2">
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -146,7 +136,6 @@ export function MembersModal({ tracker, open, onOpenChange }: MembersModalProps)
             </div>
           </form>
         )}
-      </div>
-    </Modal>
+    </div>
   )
 }

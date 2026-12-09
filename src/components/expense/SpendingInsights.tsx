@@ -1,32 +1,43 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/common/card'
+import { cn } from '@/utils/cn'
 import { formatPeso } from '@/utils/money'
 import type { Summary } from '@/types/transaction'
 
 /** Where the money went: by category, plus the needs and wants split and the bad choices. */
 export function SpendingInsights({ summary }: { summary: Summary }) {
-  if (summary.expense === 0) return null
-  const biggest = Math.max(...summary.byCategory.map((c) => c.total), 1)
+  if (summary.expense === 0 && summary.byCategory.every((c) => c.limit === null)) return null
+  const biggest = Math.max(...summary.byCategory.map((c) => Math.max(c.total, c.limit ?? 0)), 1)
   const tagged = summary.needTotal + summary.wantTotal
   const needShare = tagged === 0 ? 0 : (summary.needTotal / tagged) * 100
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card className="min-w-0">
         <CardHeader>
-          <CardTitle>By category</CardTitle>
+          <CardTitle>Spent against the budget</CardTitle>
         </CardHeader>
         <CardContent>
           <ul className="flex flex-col gap-3">
-            {summary.byCategory.map((c) => (
-              <li key={c.categoryId ?? 'none'} className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate font-medium">{c.name}</span>
-                  <span className="tabular-nums text-muted-foreground">{formatPeso(c.total)}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <div className="h-full bg-primary" style={{ width: `${(c.total / biggest) * 100}%` }} />
-                </div>
-              </li>
-            ))}
+            {summary.byCategory.map((c) => {
+              const over = c.limit !== null && c.total > c.limit
+              return (
+                <li key={c.categoryId ?? 'none'} className="flex flex-col gap-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-medium">{c.name}</span>
+                    <span className={cn('tabular-nums', over ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
+                      {formatPeso(c.total)}
+                      {c.limit !== null && ` of ${formatPeso(c.limit)}`}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <div
+                      className={cn('h-full', over ? 'bg-destructive' : 'bg-primary')}
+                      style={{ width: `${Math.min(100, ((c.limit ?? biggest) === 0 ? 0 : c.total / (c.limit ?? biggest)) * 100)}%` }}
+                    />
+                  </div>
+                  {over && <span className="text-xs text-destructive">Over by {formatPeso(c.total - (c.limit ?? 0))}</span>}
+                </li>
+              )
+            })}
           </ul>
         </CardContent>
       </Card>

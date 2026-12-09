@@ -14,7 +14,15 @@ export function SummaryTiles({ summary }: { summary: Summary }) {
       {tiles.map((t) => (
         <Card key={t.label} className="flex min-w-0 items-baseline justify-between gap-2 p-4 sm:flex-col sm:items-start">
           <dt className="text-sm font-medium text-muted-foreground">{t.label}</dt>
-          <dd className={cn('truncate text-2xl font-bold tabular-nums', t.tone)}>{formatPeso(t.value)}</dd>
+          <dd className="flex min-w-0 flex-col sm:items-start">
+            <span className={cn('truncate text-2xl font-bold tabular-nums', t.tone)}>{formatPeso(t.value)}</span>
+            {t.label === 'Balance' && summary.carryover !== 0 && (
+              <span className="text-xs text-muted-foreground">
+                Includes {summary.carryover > 0 ? '+' : ''}
+                {formatPeso(summary.carryover)} carried over from earlier cutoffs
+              </span>
+            )}
+          </dd>
         </Card>
       ))}
     </dl>

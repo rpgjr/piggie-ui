@@ -14,6 +14,7 @@ export interface Tracker {
   debtDirection: DebtDirection | null
   counterpartyName: string | null
   ownerId: number
+  parentTrackerId: number | null
   myRole: TrackerRole
   canEdit: boolean
   archived: boolean

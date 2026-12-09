@@ -17,6 +17,8 @@ export interface SelectProps<T extends string = string> {
   invalid?: boolean
   disabled?: boolean
   className?: string
+  /** Shown while nothing is chosen. Give the value as an empty string to start with none. */
+  placeholder?: string
   'aria-label'?: string
   'aria-describedby'?: string
 }
@@ -31,10 +33,11 @@ export function Select<T extends string = string>({
   options,
   invalid,
   className,
+  placeholder,
   ...props
 }: SelectProps<T>) {
   return (
-    <RadixSelect.Root value={value} onValueChange={(v) => onValueChange(v as T)} disabled={props.disabled}>
+    <RadixSelect.Root value={value === '' ? undefined : value} onValueChange={(v) => onValueChange(v as T)} disabled={props.disabled}>
       <RadixSelect.Trigger
         id={props.id}
         aria-label={props['aria-label']}
@@ -48,8 +51,8 @@ export function Select<T extends string = string>({
           className,
         )}
       >
-        <span className="truncate">
-          <RadixSelect.Value />
+        <span className={cn('truncate', value === '' && 'text-muted-foreground')}>
+          <RadixSelect.Value placeholder={placeholder} />
         </span>
         <RadixSelect.Icon asChild>
           <FiChevronDown aria-hidden size={18} className="shrink-0 text-muted-foreground" />

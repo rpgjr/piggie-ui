@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { DASHBOARD_KEY } from '@/hooks/useDashboard'
 import { transactionService } from '@/services/transactionService'
 import type { CategoryGroup, TransactionInput } from '@/types/transaction'
 
@@ -22,20 +23,31 @@ export const useSummary = (trackerId: number, from: string, to: string) =>
 export const useCategories = (trackerId: number) =>
   useQuery({ queryKey: [...ledger(trackerId), 'categories'], queryFn: () => transactionService.categories(trackerId) })
 
-function useLedgerMutation<V, R>(trackerId: number, fn: (vars: V) => Promise<R>) {
+function useLedgerMutation<V, R>(trackerId: number, fn: (vars: V) => Promise<R>, success?: string) {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn: fn, onSuccess: () => queryClient.invalidateQueries({ queryKey: ledger(trackerId) }) })
+  return useMutation({
+    mutationFn: fn,
+    meta: { success },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ledger(trackerId) })
+      queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY })
+      // Money in with no income item adds one to the budget of this cutoff.
+      queryClient.invalidateQueries({ queryKey: ['budget'] })
+    },
+  })
 }
 
 export const useAddTransaction = (trackerId: number) =>
-  useLedgerMutation(trackerId, (input: TransactionInput) => transactionService.create(trackerId, input))
+  useLedgerMutation(trackerId, (input: TransactionInput) => transactionService.create(trackerId, input), 'Entry added')
 export const useEditTransaction = (trackerId: number) =>
   useLedgerMutation(trackerId, ({ id, input }: { id: number; input: TransactionInput }) =>
     transactionService.update(trackerId, id, input),
+    'Entry updated',
   )
 export const useDeleteTransaction = (trackerId: number) =>
-  useLedgerMutation(trackerId, (id: number) => transactionService.remove(trackerId, id))
+  useLedgerMutation(trackerId, (id: number) => transactionService.remove(trackerId, id), 'Entry deleted')
 export const useAddCategory = (trackerId: number) =>
   useLedgerMutation(trackerId, ({ name, group }: { name: string; group: CategoryGroup }) =>
     transactionService.createCategory(trackerId, name, group),
+    'Category added',
   )

@@ -6,6 +6,9 @@ export interface Category {
   id: number
   name: string
   group: CategoryGroup
+  limit: number | null
+  /** The budget item this was copied from. */
+  sourceId: number | null
 }
 
 export interface Transaction {
@@ -39,11 +42,15 @@ export interface CategoryTotal {
   categoryId: number | null
   name: string
   total: number
+  /** The budgeted amount, or null when the category has no limit. */
+  limit: number | null
 }
 
 export interface Summary {
   income: number
   expense: number
+  /** What earlier cutoffs of the budget left unspent. balance already includes it. */
+  carryover: number
   balance: number
   needTotal: number
   wantTotal: number
