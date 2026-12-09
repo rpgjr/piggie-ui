@@ -46,6 +46,12 @@ export interface Member {
   role: TrackerRole
 }
 
+export interface Invitable {
+  userId: number
+  username: string
+  displayName: string
+}
+
 export interface AddMemberInput {
   username: string
   role: Exclude<TrackerRole, 'OWNER'>

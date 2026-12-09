@@ -1,26 +1,15 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
 import { FiTrash2 } from 'react-icons/fi'
-import { z } from 'zod'
 import { Badge } from '@/components/common/badge'
-import { Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
-import { Input } from '@/components/common/input'
-import { FormSelect, Select, type SelectOption } from '@/components/common/select'
+import { Select, type SelectOption } from '@/components/common/select'
 import { TRACKER_ROLE_LABEL } from '@/constants/tracker'
 import { useAuth } from '@/hooks/useAuth'
-import { useAddMember, useChangeRole, useMembers, useRemoveMember } from '@/hooks/useTrackers'
+import { InvitePicker } from '@/components/members/InvitePicker'
+import { useChangeRole, useMembers, useRemoveMember } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
 import type { Tracker, TrackerRole } from '@/types/tracker'
-import { applyApiError } from '@/utils/formErrors'
 
-const schema = z.object({
-  username: z.string().trim().min(1, 'Enter a username'),
-  role: z.enum(['CONTRIBUTOR', 'VIEWER']),
-})
-type Values = z.infer<typeof schema>
 type Invitable = Exclude<TrackerRole, 'OWNER'>
 
 const ROLE_OPTIONS: SelectOption<Invitable>[] = [
@@ -36,30 +25,9 @@ export function MembersPanel({ tracker }: { tracker: Tracker }) {
   const linked = tracker.parentTrackerId !== null
   const isOwner = tracker.myRole === 'OWNER' && !linked
   const members = useMembers(tracker.id)
-  const add = useAddMember()
   const changeRole = useChangeRole()
   const remove = useRemoveMember()
-  const [formError, setFormError] = useState<string | null>(null)
   const [rowError, setRowError] = useState<string | null>(null)
-  const {
-    register,
-    control,
-    handleSubmit,
-    reset,
-    setError,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { username: '', role: 'CONTRIBUTOR' } })
-
-  async function onInvite(values: Values) {
-    setFormError(null)
-    try {
-      await add.mutateAsync({ id: tracker.id, input: values })
-      reset({ username: '', role: values.role })
-    } catch (error) {
-      setFormError(applyApiError(error, setError))
-    }
-  }
-
   async function run(action: () => Promise<unknown>) {
     setRowError(null)
     try {
@@ -114,28 +82,7 @@ export function MembersPanel({ tracker }: { tracker: Tracker }) {
             )
           })}
         </ul>
-        {isOwner && (
-          <form onSubmit={handleSubmit(onInvite)} noValidate className="flex flex-col gap-3 border-t border-border pt-4">
-            <h3 className="font-semibold">Invite someone</h3>
-            <p className="text-sm text-muted-foreground">
-              They need a Piggie account. Ask the admin to create one first.
-            </p>
-            {formError && <Alert tone="error">{formError}</Alert>}
-            <div className="grid gap-3 sm:grid-cols-[1fr_11rem]">
-              <FormField label="Username" error={errors.username?.message}>
-                <Input autoComplete="off" autoCapitalize="none" spellCheck={false} {...register('username')} />
-              </FormField>
-              <FormField label="Role" error={errors.role?.message}>
-                <FormSelect control={control} name="role" options={ROLE_OPTIONS} />
-              </FormField>
-            </div>
-            <div>
-              <Button type="submit" disabled={add.isPending}>
-                {add.isPending ? 'Inviting…' : 'Invite'}
-              </Button>
-            </div>
-          </form>
-        )}
+        {isOwner && <InvitePicker trackerId={tracker.id} />}
     </div>
   )
 }

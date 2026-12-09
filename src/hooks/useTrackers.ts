@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DASHBOARD_KEY } from '@/hooks/useDashboard'
 import { trackerService } from '@/services/trackerService'
-import type { AddMemberInput, TrackerRole, UpdateTrackerInput } from '@/types/tracker'
+import type { TrackerRole, UpdateTrackerInput } from '@/types/tracker'
 
 const LIST = ['trackers']
 const one = (id: number) => ['trackers', 'one', id]
@@ -33,8 +33,22 @@ export const useUpdateTracker = () =>
   useRefreshing(({ id, input }: { id: number; input: UpdateTrackerInput }) => trackerService.update(id, input), 'Changes saved')
 export const useArchiveTracker = () => useRefreshing(trackerService.archive, 'Tracker archived')
 export const useRestoreTracker = () => useRefreshing(trackerService.restore, 'Tracker restored')
-export const useAddMember = () =>
-  useRefreshing(({ id, input }: { id: number; input: AddMemberInput }) => trackerService.addMember(id, input), 'Member added')
+/** People matching a search who can still be invited. Nothing is asked for until there is something to search. */
+export const useInvitable = (id: number, query: string) =>
+  useQuery({ queryKey: [...members(id), 'invitable', query], queryFn: () => trackerService.invitable(id, query), enabled: query.length > 0 })
+/** Invites each chosen person with the same role, one after the other. Returns the ones that could not be added. */
+export const useAddMembers = () =>
+  useRefreshing(async ({ id, usernames, role }: { id: number; usernames: string[]; role: Exclude<TrackerRole, 'OWNER'> }) => {
+    const failed: string[] = []
+    for (const username of usernames) {
+      try {
+        await trackerService.addMember(id, { username, role })
+      } catch {
+        failed.push(username)
+      }
+    }
+    return failed
+  }, 'Invited')
 export const useChangeRole = () =>
   useRefreshing(({ id, userId, role }: { id: number; userId: number; role: Exclude<TrackerRole, 'OWNER'> }) =>
     trackerService.changeRole(id, userId, role),
