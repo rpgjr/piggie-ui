@@ -1,5 +1,5 @@
 import * as Popover from '@radix-ui/react-popover'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { DayPicker } from 'react-day-picker'
 import { FiCalendar, FiChevronLeft, FiChevronRight } from 'react-icons/fi'
 import { cn } from '@/utils/cn'
@@ -21,17 +21,78 @@ interface DatePickerProps {
   'aria-describedby'?: string
 }
 
-const nav = 'flex size-11 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-30'
+const nav =
+  'flex size-11 items-center justify-center rounded-lg text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-30'
+
+const COARSE = '(pointer: coarse)'
+const subscribeCoarse = (cb: () => void) => {
+  const mq = window.matchMedia(COARSE)
+  mq.addEventListener('change', cb)
+  return () => mq.removeEventListener('change', cb)
+}
+
+/** True on phones and tablets, where a popover calendar inside a dialog is unreliable and the device's own date picker works better. */
+const useCoarsePointer = () =>
+  useSyncExternalStore(
+    subscribeCoarse,
+    () => window.matchMedia(COARSE).matches,
+    () => false,
+  )
 
 /**
  * A date field that opens a calendar. It shows the date as "Dec 9, 2026" instead of the browser's own picker, which
  * looks different in every browser. Keyboard: arrow keys move between days, Enter picks, Escape closes.
  */
-export function DatePicker({ value, onChange, min, max, id, invalid, disabled, placeholder = 'Choose a date', clearable, ...props }: DatePickerProps) {
+export function DatePicker({
+  value,
+  onChange,
+  min,
+  max,
+  id,
+  invalid,
+  disabled,
+  placeholder = 'Choose a date',
+  clearable,
+  ...props
+}: DatePickerProps) {
   const [open, setOpen] = useState(false)
+  const coarse = useCoarsePointer()
   const selected = value ? fromISODate(value) : undefined
   const outside = (iso: string) => (min !== undefined && iso < min) || (max !== undefined && iso > max)
   const todayIso = today()
+
+  if (coarse) {
+    return (
+      <div className="flex items-center gap-2">
+        <input
+          type="date"
+          id={id}
+          value={value}
+          min={min}
+          max={max}
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+          aria-describedby={props['aria-describedby']}
+          onChange={(e) => onChange(e.target.value)}
+          className={cn(
+            'h-11 w-full min-w-0 rounded-lg border bg-card px-3 text-base text-card-foreground',
+            'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50',
+            invalid ? 'border-destructive' : 'border-border',
+            !value && 'text-muted-foreground',
+          )}
+        />
+        {clearable && value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -69,7 +130,8 @@ export function DatePicker({ value, onChange, min, max, id, invalid, disabled, p
             disabled={(day) => outside(toISODate(day))}
             showOutsideDays
             components={{
-              Chevron: ({ orientation }) => (orientation === 'left' ? <FiChevronLeft aria-hidden size={20} /> : <FiChevronRight aria-hidden size={20} />),
+              Chevron: ({ orientation }) =>
+                orientation === 'left' ? <FiChevronLeft aria-hidden size={20} /> : <FiChevronRight aria-hidden size={20} />,
             }}
             classNames={{
               root: 'w-fit',

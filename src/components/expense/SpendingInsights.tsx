@@ -58,15 +58,21 @@ export function SpendingInsights({ summary }: { summary: Summary }) {
             <>
               <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden>
                 <div className="bg-primary" style={{ width: `${needShare}%` }} />
-                <div className="bg-primary/40" style={{ width: `${100 - needShare}%` }} />
+                <div className="bg-amber-500" style={{ width: `${100 - needShare}%` }} />
               </div>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div>
-                  <dt className="text-muted-foreground">Needs</dt>
+                  <dt className="flex items-center gap-2 text-muted-foreground">
+                    <span aria-hidden className="size-2.5 rounded-full bg-primary" />
+                    Needs
+                  </dt>
                   <dd className="text-lg font-bold tabular-nums">{formatPeso(summary.needTotal)}</dd>
                 </div>
                 <div>
-                  <dt className="text-muted-foreground">Wants</dt>
+                  <dt className="flex items-center gap-2 text-muted-foreground">
+                    <span aria-hidden className="size-2.5 rounded-full bg-amber-500" />
+                    Wants
+                  </dt>
                   <dd className="text-lg font-bold tabular-nums">{formatPeso(summary.wantTotal)}</dd>
                 </div>
               </dl>

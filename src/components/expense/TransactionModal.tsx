@@ -89,6 +89,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
   const edit = useEditTransaction(trackerId)
   const remove = useDeleteTransaction(trackerId)
   const undo = useUndoReimbursement(trackerId)
+  const [confirmingUndo, setConfirmingUndo] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
 
@@ -260,14 +261,14 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
         <Alert>
           {editing.reimbursementStatus === 'REIMBURSED' ? 'Reimbursed' : 'Partly reimbursed'} to {editing.paidByName ?? 'the member'}. To change the
           amount or who paid, undo the reimbursement first. That also undoes the other items paid in the same payout.
-          <Button variant="outline" className="mt-2" disabled={undo.isPending} onClick={onUndo}>
+          <Button variant="outline" className="mt-2" disabled={undo.isPending} onClick={() => setConfirmingUndo(true)}>
             {undo.isPending ? 'Undoing…' : 'Undo reimbursement'}
           </Button>
         </Alert>
       )}
       <div className="flex flex-wrap justify-end gap-2">
         {editing && !paidBack && (
-          <Button variant="outline" className="mr-auto text-destructive" onClick={() => setConfirming(true)}>
+          <Button variant="danger" className="mr-auto" onClick={() => setConfirming(true)}>
             Delete
           </Button>
         )}
@@ -278,6 +279,18 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
           {busy ? 'Saving…' : editing ? 'Save changes' : 'Add'}
         </Button>
       </div>
+      <ConfirmModal
+        open={confirmingUndo}
+        onOpenChange={setConfirmingUndo}
+        title="Undo this reimbursement?"
+        description="The payout is cancelled, so the items paid in it are owed to the member again."
+        confirmLabel="Undo reimbursement"
+        busy={undo.isPending}
+        onConfirm={async () => {
+          await onUndo()
+          setConfirmingUndo(false)
+        }}
+      />
       <ConfirmModal
         open={confirming}
         onOpenChange={setConfirming}

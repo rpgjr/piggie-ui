@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { FiCheck, FiPause, FiPlay, FiPlus, FiXCircle } from 'react-icons/fi'
+import { FiCheck, FiPause, FiPlay, FiXCircle } from 'react-icons/fi'
 import { Badge } from '@/components/common/badge'
-import { Button } from '@/components/common/button'
+import { AddFab, Button } from '@/components/common/button'
 import { Card } from '@/components/common/card'
+import { ConfirmModal } from '@/components/common/modal'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { SubscriptionModal } from '@/components/subscription/SubscriptionModal'
 import { usePaySubscription, useSetSubscriptionStatus, useSubscriptions } from '@/hooks/useSubscriptions'
 import { ApiError } from '@/services/api'
-import type { BillingCycle } from '@/types/subscription'
+import type { BillingCycle, Subscription } from '@/types/subscription'
 import type { Tracker } from '@/types/tracker'
 import { dueText } from '@/utils/due'
 import { formatPeso } from '@/utils/money'
@@ -22,6 +23,7 @@ export function SubscriptionView({ tracker }: { tracker: Tracker }) {
   const pay = usePaySubscription(tracker.id)
   const setStatus = useSetSubscriptionStatus(tracker.id)
   const [adding, setAdding] = useState(false)
+  const [cancelling, setCancelling] = useState<Subscription | null>(null)
   const [error, setError] = useState<string | null>(null)
   const canEdit = tracker.canEdit && !tracker.archived
 
@@ -39,7 +41,7 @@ export function SubscriptionView({ tracker }: { tracker: Tracker }) {
   const { monthlyTotal, yearlyTotal, activeCount, items } = subs.data
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-20">
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           { label: 'Per month', value: formatPeso(monthlyTotal) },
@@ -52,11 +54,7 @@ export function SubscriptionView({ tracker }: { tracker: Tracker }) {
           </Card>
         ))}
       </dl>
-      {canEdit && (
-        <Button size="lg" className="w-full sm:w-fit" onClick={() => setAdding(true)}>
-          <FiPlus aria-hidden size={20} /> Add a subscription
-        </Button>
-      )}
+      {canEdit && <AddFab label="Add a subscription" onClick={() => setAdding(true)} />}
       {error && <Alert tone="error">{error}</Alert>}
       {items.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">No subscriptions yet.</p>
@@ -95,7 +93,7 @@ export function SubscriptionView({ tracker }: { tracker: Tracker }) {
                         <FiPlay aria-hidden size={18} /> Resume
                       </Button>
                     )}
-                    <Button variant="ghost" className="text-destructive" onClick={() => run(() => setStatus.mutateAsync({ subId: s.id, status: 'CANCELLED' }))}>
+                    <Button variant="ghost" className="text-destructive" onClick={() => setCancelling(s)}>
                       <FiXCircle aria-hidden size={18} /> Cancel
                     </Button>
                   </div>
@@ -106,6 +104,19 @@ export function SubscriptionView({ tracker }: { tracker: Tracker }) {
         </ul>
       )}
       <SubscriptionModal trackerId={tracker.id} open={adding} onOpenChange={setAdding} />
+      <ConfirmModal
+        open={cancelling !== null}
+        onOpenChange={(o) => !o && setCancelling(null)}
+        title={`Cancel ${cancelling?.name ?? 'this subscription'}?`}
+        description="It stops counting in your totals and is marked cancelled."
+        confirmLabel="Cancel subscription"
+        busy={setStatus.isPending}
+        onConfirm={async () => {
+          if (!cancelling) return
+          await run(() => setStatus.mutateAsync({ subId: cancelling.id, status: 'CANCELLED' }))
+          setCancelling(null)
+        }}
+      />
     </div>
   )
 }

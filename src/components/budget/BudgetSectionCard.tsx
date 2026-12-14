@@ -61,7 +61,15 @@ function AddItemRow({ onAdd, onClose }: { onAdd: (name: string, amount: string) 
   return (
     <div className="flex flex-col gap-2 border-t border-border bg-muted/40 px-4 py-3" onKeyDown={onKeyDown}>
       <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
-        <Input ref={nameRef} autoFocus autoComplete="off" placeholder="Item name" aria-label="New item name" value={name} onChange={(e) => setName(e.target.value)} />
+        <Input
+          ref={nameRef}
+          autoFocus
+          autoComplete="off"
+          placeholder="Item name"
+          aria-label="New item name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
         <MoneyInput aria-label="New item amount" placeholder="0.00" value={amount} onChange={setAmount} />
       </div>
       {error && (
@@ -80,7 +88,18 @@ function AddItemRow({ onAdd, onClose }: { onAdd: (name: string, amount: string) 
 }
 
 /** One section of this cutoff's budget: a header with its total, one row per item, and a way to add another. */
-export function BudgetSectionCard({ monthly = false, section, items, canEdit, total, onAmount, onName, onAddItem, onRemoveItem, onRemoveSection }: BudgetSectionCardProps) {
+export function BudgetSectionCard({
+  monthly = false,
+  section,
+  items,
+  canEdit,
+  total,
+  onAmount,
+  onName,
+  onAddItem,
+  onRemoveItem,
+  onRemoveSection,
+}: BudgetSectionCardProps) {
   const [adding, setAdding] = useState(false)
 
   return (
@@ -94,7 +113,13 @@ export function BudgetSectionCard({ monthly = false, section, items, canEdit, to
         </div>
         <span className="pr-2 text-base font-semibold tabular-nums">{formatPeso(total)}</span>
         {canEdit && (
-          <button type="button" aria-label={`Remove section ${section.name}`} title="Remove section" className={iconButton} onClick={() => onRemoveSection(section.id, section.name)}>
+          <button
+            type="button"
+            aria-label={`Remove section ${section.name}`}
+            title="Remove section"
+            className={iconButton}
+            onClick={() => onRemoveSection(section.id, section.name)}
+          >
             <FiTrash2 aria-hidden size={18} />
           </button>
         )}
@@ -134,7 +159,13 @@ export function BudgetSectionCard({ monthly = false, section, items, canEdit, to
                 onChange={(v) => onAmount(item.key, v)}
               />
               {canEdit ? (
-                <button type="button" aria-label={`Remove ${item.name}`} title="Remove item" className={iconButton} onClick={() => onRemoveItem(item.key)}>
+                <button
+                  type="button"
+                  aria-label={`Remove ${item.name}`}
+                  title="Remove item"
+                  className={iconButton}
+                  onClick={() => onRemoveItem(item.key)}
+                >
                   <FiX aria-hidden size={18} />
                 </button>
               ) : (
@@ -145,7 +176,8 @@ export function BudgetSectionCard({ monthly = false, section, items, canEdit, to
         </ul>
       )}
 
-      {canEdit && section.kind !== 'INCOME' &&
+      {canEdit &&
+        section.kind !== 'INCOME' &&
         (adding ? (
           <AddItemRow onAdd={(name, amount) => onAddItem(section.id, name, amount)} onClose={() => setAdding(false)} />
         ) : (

@@ -20,10 +20,15 @@ export interface DebtEntry {
   paidOn: string | null
   note: string | null
   payments: DebtPayment[]
+  /** Who lent it and who owes it. Null on debts made before shared debts. */
+  lenderId: number | null
+  lenderName: string | null
+  borrowerId: number | null
+  borrowerName: string | null
 }
 
 export interface DebtData {
-  summary: { total: number; paid: number; remaining: number; openCount: number; overdueCount: number }
+  summary: { total: number; paid: number; remaining: number; openCount: number; overdueCount: number; owedToMe: number; iOwe: number }
   entries: DebtEntry[]
 }
 
@@ -32,6 +37,16 @@ export interface DebtEntryInput {
   amount: number
   entryDate: string
   dueDate?: string
+  note?: string
+  lenderId?: number
+  borrowerId?: number
+}
+
+/** One payment spread over the chosen debts, oldest first. */
+export interface DebtSettleInput {
+  entryIds: number[]
+  amount: number
+  paidOn: string
   note?: string
 }
 

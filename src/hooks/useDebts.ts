@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DASHBOARD_KEY } from '@/hooks/useDashboard'
 import { debtService } from '@/services/debtService'
-import type { DebtEntryInput, DebtPaymentInput } from '@/types/debt'
+import type { DebtEntryInput, DebtPaymentInput, DebtSettleInput } from '@/types/debt'
 
 const key = (id: number) => ['debt', id]
 
@@ -21,9 +21,17 @@ function useDebtMutation<V>(id: number, fn: (vars: V) => ReturnType<typeof debtS
 }
 
 export const useAddDebt = (id: number) => useDebtMutation(id, (input: DebtEntryInput) => debtService.add(id, input), 'Debt added')
+export const useUpdateDebt = (id: number) =>
+  useDebtMutation(id, ({ entryId, input }: { entryId: number; input: DebtEntryInput }) => debtService.update(id, entryId, input), 'Debt saved')
+export const useSettleDebts = (id: number) => useDebtMutation(id, (input: DebtSettleInput) => debtService.settle(id, input), 'Settled')
+export const useOffsetDebts = (id: number) => useDebtMutation(id, (input: DebtSettleInput) => debtService.offset(id, input), 'Debts offset')
 export const useRemoveDebt = (id: number) => useDebtMutation(id, (entryId: number) => debtService.remove(id, entryId), 'Debt removed')
 export const usePayDebt = (id: number) =>
   useDebtMutation(id, ({ entryId, input }: { entryId: number; input: DebtPaymentInput }) => debtService.pay(id, entryId, input), 'Payment recorded')
 export const usePayRemaining = (id: number) => useDebtMutation(id, (entryId: number) => debtService.payRemaining(id, entryId), 'Paid in full')
 export const useVoidPayment = (id: number) =>
-  useDebtMutation(id, ({ entryId, paymentId }: { entryId: number; paymentId: number }) => debtService.voidPayment(id, entryId, paymentId), 'Payment voided')
+  useDebtMutation(
+    id,
+    ({ entryId, paymentId }: { entryId: number; paymentId: number }) => debtService.voidPayment(id, entryId, paymentId),
+    'Payment voided',
+  )

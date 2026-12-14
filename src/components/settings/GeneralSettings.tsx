@@ -75,7 +75,9 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
         input: {
           name: v.name.trim(),
           description: v.description.trim(),
-          ...(tracker.type === 'BUDGET' && tracker.cadence !== 'MONTHLY' && v.cutoffDay1 ? { cutoffDay1: Number(v.cutoffDay1), cutoffDay2: Number(v.cutoffDay2) } : {}),
+          ...(tracker.type === 'BUDGET' && tracker.cadence !== 'MONTHLY' && v.cutoffDay1
+            ? { cutoffDay1: Number(v.cutoffDay1), cutoffDay2: Number(v.cutoffDay2) }
+            : {}),
           ...(tracker.type === 'DEBT' ? { counterpartyName: v.counterpartyName.trim() } : {}),
         },
       })
@@ -105,7 +107,9 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
         </FormField>
 
         {tracker.type === 'BUDGET' && tracker.cadence === 'MONTHLY' && (
-          <p className="text-sm text-muted-foreground">This budget is made once a month, so it has no cutoff days. Its expense tracker can still be viewed by cutoff.</p>
+          <p className="text-sm text-muted-foreground">
+            This budget is made once a month, so it has no cutoff days. Its expense tracker can still be viewed by cutoff.
+          </p>
         )}
 
         {tracker.type === 'BUDGET' && tracker.cadence !== 'MONTHLY' && (
@@ -119,12 +123,13 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
               </FormField>
             </div>
             <p className="text-xs text-muted-foreground">
-              The 1st cutoff runs from the 1st to the first day. The 2nd runs on to the end of the month. A change applies to cutoffs made from now on.
+              The 1st cutoff runs from the 1st to the first day. The 2nd runs on to the end of the month. A change applies to cutoffs made from now
+              on.
             </p>
           </div>
         )}
 
-        {tracker.type === 'DEBT' && (
+        {tracker.type === 'DEBT' && tracker.scope === 'PERSONAL' && (
           <FormField label={tracker.debtDirection === 'I_OWE' ? 'Who you owe' : 'Who owes you'} error={errors.counterpartyName?.message}>
             <Input autoComplete="off" disabled={!editable} {...register('counterpartyName')} />
           </FormField>

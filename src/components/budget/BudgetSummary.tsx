@@ -12,7 +12,21 @@ const STATE: Record<SaveState, { label: string; tone: 'primary' | 'warning' | 'n
 }
 
 /** The sheet's summary for one cutoff: each section's total, then the excess that is left over. */
-export function BudgetSummary({ totals, state, monthly = false, children }: { totals: BudgetTotals; state: SaveState; monthly?: boolean; children?: React.ReactNode }) {
+export function BudgetSummary({
+  totals,
+  state,
+  monthly = false,
+  cards = [],
+  children,
+}: {
+  totals: BudgetTotals
+  state: SaveState
+  monthly?: boolean
+  /** Cards the person chose to show in the budget. */
+  cards?: { id: number; name: string; balance: number }[]
+  children?: React.ReactNode
+}) {
+  const cardTotal = cards.reduce((t, c) => t + c.balance, 0)
   const rows = [
     { label: 'Income', value: totals.income },
     { label: 'Savings', value: totals.savings },
@@ -39,6 +53,20 @@ export function BudgetSummary({ totals, state, monthly = false, children }: { to
           <dd className={cn('text-xl font-bold tabular-nums', over ? 'text-destructive' : 'text-primary')}>{formatPeso(totals.excess)}</dd>
         </div>
       </dl>
+      {cards.length > 0 && (
+        <dl className="flex flex-col gap-1 border-t border-border pt-3 text-sm">
+          {cards.map((c) => (
+            <div key={c.id} className="flex items-center justify-between gap-2">
+              <dt className="truncate text-muted-foreground">{c.name}</dt>
+              <dd className="tabular-nums">{formatPeso(c.balance)}</dd>
+            </div>
+          ))}
+          <div className="mt-1 flex items-baseline justify-between gap-3">
+            <dt className="font-semibold">Excess + cards</dt>
+            <dd className="font-bold tabular-nums">{formatPeso(totals.excess + cardTotal)}</dd>
+          </div>
+        </dl>
+      )}
       <p className={cn('text-xs', over ? 'font-medium text-destructive' : 'text-muted-foreground')} role={over ? 'status' : undefined}>
         {over ? 'You planned to spend more than comes in.' : 'Income minus savings, expenses and allowance.'}
       </p>

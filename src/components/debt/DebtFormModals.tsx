@@ -7,7 +7,10 @@ import { Alert } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { FormDatePicker, Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
-import { useAddDebt, usePayDebt } from '@/hooks/useDebts'
+import { useAddDebt, usePayDebt, useUpdateDebt } from '@/hooks/useDebts'
+import { useAuth } from '@/hooks/useAuth'
+import { useMembers } from '@/hooks/useTrackers'
+import { Select } from '@/components/common/select'
 import type { DebtEntry } from '@/types/debt'
 import { today } from '@/utils/dates'
 import { applyApiError } from '@/utils/formErrors'
@@ -23,8 +26,27 @@ const debtSchema = z.object({
 })
 type DebtValues = z.infer<typeof debtSchema>
 
-function AddDebtForm({ trackerId, onDone }: { trackerId: number; onDone: () => void }) {
+export function AddDebtForm({
+  trackerId,
+  entry,
+  onDone,
+  onDelete,
+}: {
+  trackerId: number
+  entry?: DebtEntry
+  onDone: () => void
+  onDelete?: () => void
+}) {
   const add = useAddDebt(trackerId)
+  const update = useUpdateDebt(trackerId)
+  const { user } = useAuth()
+  const members = useMembers(trackerId).data ?? []
+  // In a shared tracker a debt is between two members: who lent it and who owes it.
+  const shared = members.length > 1
+  const [lenderId, setLenderId] = useState<string>(String(entry?.lenderId ?? user?.id ?? ''))
+  const [borrowerId, setBorrowerId] = useState<string>(entry?.borrowerId ? String(entry.borrowerId) : '')
+  const options = members.map((m) => ({ value: String(m.userId), label: m.userId === user?.id ? `${m.displayName} (you)` : m.displayName }))
+  const borrower = borrowerId || String(members.find((m) => String(m.userId) !== lenderId)?.userId ?? '')
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
@@ -34,20 +56,26 @@ function AddDebtForm({ trackerId, onDone }: { trackerId: number; onDone: () => v
     formState: { errors },
   } = useForm<DebtValues>({
     resolver: zodResolver(debtSchema),
-    defaultValues: { title: '', amount: '', entryDate: today(), dueDate: '', note: '' },
+    defaultValues: entry
+      ? { title: entry.title, amount: String(entry.amount), entryDate: entry.entryDate, dueDate: entry.dueDate ?? '', note: entry.note ?? '' }
+      : { title: '', amount: '', entryDate: today(), dueDate: '', note: '' },
   })
   const watchedEntry = useWatch({ control, name: 'entryDate' })
 
   async function onSubmit(v: DebtValues) {
     setFormError(null)
+    if (shared && lenderId === borrower) return setFormError('Choose two different people.')
     try {
-      await add.mutateAsync({
+      const input = {
+        ...(shared ? { lenderId: Number(lenderId), borrowerId: Number(borrower) } : {}),
         title: v.title.trim(),
         amount: Number(v.amount),
         entryDate: v.entryDate,
         dueDate: v.dueDate || undefined,
         note: v.note.trim() || undefined,
-      })
+      }
+      if (entry) await update.mutateAsync({ entryId: entry.id, input })
+      else await add.mutateAsync(input)
       onDone()
     } catch (e) {
       setFormError(applyApiError(e, setError))
@@ -57,6 +85,16 @@ function AddDebtForm({ trackerId, onDone }: { trackerId: number; onDone: () => v
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
       {formError && <Alert tone="error">{formError}</Alert>}
+      {shared && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Who lent it">
+            <Select value={lenderId} onValueChange={setLenderId} options={options} />
+          </FormField>
+          <FormField label="Who owes it">
+            <Select value={borrower} onValueChange={setBorrowerId} options={options.filter((o) => o.value !== lenderId)} />
+          </FormField>
+        </div>
+      )}
       <FormField label="What is it for?" error={errors.title?.message}>
         <Input autoComplete="off" placeholder="Borrowed for rent" {...register('title')} />
       </FormField>
@@ -75,21 +113,37 @@ function AddDebtForm({ trackerId, onDone }: { trackerId: number; onDone: () => v
         <Input autoComplete="off" {...register('note')} />
       </FormField>
       <div className="flex justify-end gap-2">
+        {onDelete && (
+          <Button variant="danger" className="mr-auto" onClick={onDelete}>
+            Delete
+          </Button>
+        )}
         <Button variant="outline" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={add.isPending}>
-          {add.isPending ? 'Saving…' : 'Add debt'}
+        <Button type="submit" disabled={add.isPending || update.isPending}>
+          {add.isPending || update.isPending ? 'Saving…' : entry ? 'Save changes' : 'Add debt'}
         </Button>
       </div>
     </form>
   )
 }
 
-export function AddDebtModal({ trackerId, open, onOpenChange }: { trackerId: number; open: boolean; onOpenChange: (o: boolean) => void }) {
+/** Adds a debt, or changes one when an entry is given. */
+export function AddDebtModal({
+  trackerId,
+  entry,
+  open,
+  onOpenChange,
+}: {
+  trackerId: number
+  entry?: DebtEntry
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Add a debt" description="Something borrowed or lent.">
-      <AddDebtForm trackerId={trackerId} onDone={() => onOpenChange(false)} />
+    <Modal open={open} onOpenChange={onOpenChange} title={entry ? 'Edit debt' : 'Add a debt'} description="Something borrowed or lent.">
+      <AddDebtForm trackerId={trackerId} entry={entry} onDone={() => onOpenChange(false)} />
     </Modal>
   )
 }

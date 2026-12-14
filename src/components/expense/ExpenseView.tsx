@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { FiArrowDown, FiArrowUp, FiChevronDown, FiChevronUp, FiPlus, FiRepeat } from 'react-icons/fi'
+import { FiArrowDown, FiArrowUp, FiChevronDown, FiChevronUp, FiRepeat } from 'react-icons/fi'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CutoffBar, type Cutoff } from '@/components/budget/CutoffBar'
-import { Button } from '@/components/common/button'
+import { AddFab, Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { PeriodBar, type Period } from '@/components/expense/PeriodBar'
 import { SpendingInsights } from '@/components/expense/SpendingInsights'
@@ -98,7 +98,7 @@ function Ledger({ tracker, from, to, fixedRange, itemIds, header }: LedgerProps)
             {order === 'DESC' ? 'Newest first' : 'Oldest first'}
           </button>
           {shared && canAdd && (summary.data?.owedToMembers ?? 0) > 0 && (
-            <Button variant="outline" onClick={() => setReimbursing(true)}>
+            <Button onClick={() => setReimbursing(true)}>
               <FiRepeat aria-hidden size={16} /> Reimburse…
             </Button>
           )}
@@ -113,17 +113,7 @@ function Ledger({ tracker, from, to, fixedRange, itemIds, header }: LedgerProps)
           onOpen={(t) => setModal({ open: true, editing: t })}
         />
       )}
-      {canAdd && (
-        <button
-          type="button"
-          aria-label="Add an entry"
-          onClick={() => setModal({ open: true, editing: null })}
-          className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 flex h-14 min-w-14 items-center justify-center gap-2 rounded-full bg-primary px-4 text-base font-semibold text-primary-foreground shadow-lg shadow-black/30 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:bottom-8 sm:right-8 sm:px-6"
-        >
-          <FiPlus aria-hidden size={24} />
-          <span className="hidden sm:inline">Add an entry</span>
-        </button>
-      )}
+      {canAdd && <AddFab label="Add an entry" onClick={() => setModal({ open: true, editing: null })} />}
       <TransactionModal
         trackerId={tracker.id}
         open={modal.open}

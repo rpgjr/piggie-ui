@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { FiCheck, FiPlus, FiTrash2 } from 'react-icons/fi'
+import { FiCheck, FiTrash2 } from 'react-icons/fi'
 import { Badge } from '@/components/common/badge'
-import { Button } from '@/components/common/button'
+import { AddFab, Button } from '@/components/common/button'
 import { Card } from '@/components/common/card'
 import { Alert, ProgressBar, Spinner } from '@/components/common/feedback'
 import { ConfirmModal } from '@/components/common/modal'
@@ -30,6 +30,7 @@ export function InstallmentView({ tracker }: { tracker: Tracker }) {
   const remove = useRemovePlan(tracker.id)
   const [adding, setAdding] = useState(false)
   const [deleting, setDeleting] = useState<InstallmentPlan | null>(null)
+  const [undoing, setUndoing] = useState<{ planId: number; paymentId: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const canEdit = tracker.canEdit && !tracker.archived
 
@@ -46,12 +47,8 @@ export function InstallmentView({ tracker }: { tracker: Tracker }) {
   if (plans.isError) return <Alert tone="error">{message(plans.error)}</Alert>
 
   return (
-    <div className="flex flex-col gap-6">
-      {canEdit && (
-        <Button size="lg" className="w-full sm:w-fit" onClick={() => setAdding(true)}>
-          <FiPlus aria-hidden size={20} /> Add a plan
-        </Button>
-      )}
+    <div className="flex flex-col gap-6 pb-20">
+      {canEdit && <AddFab label="Add a plan" onClick={() => setAdding(true)} />}
       {error && <Alert tone="error">{error}</Alert>}
       {plans.data.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">No installment plans yet.</p>
@@ -71,7 +68,11 @@ export function InstallmentView({ tracker }: { tracker: Tracker }) {
                     <Badge tone="warning">{p.overdueCount} overdue</Badge>
                   ) : null}
                 </div>
-                <ProgressBar value={(p.paidCount / p.termMonths) * 100} tone={p.overdueCount > 0 ? 'destructive' : 'primary'} label={`${p.name} months paid`} />
+                <ProgressBar
+                  value={(p.paidCount / p.termMonths) * 100}
+                  tone={p.overdueCount > 0 ? 'destructive' : 'primary'}
+                  label={`${p.name} months paid`}
+                />
                 <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm tabular-nums">
                   <span className="font-semibold">
                     {p.paidCount} of {p.termMonths} months paid
@@ -100,7 +101,7 @@ export function InstallmentView({ tracker }: { tracker: Tracker }) {
                         <Badge tone={STATUS[m.status].tone}>{STATUS[m.status].label}</Badge>
                         {canEdit &&
                           (m.status === 'PAID' ? (
-                            <Button size="sm" variant="ghost" onClick={() => run(() => unpay.mutateAsync({ planId: p.id, paymentId: m.id }))}>
+                            <Button size="sm" variant="ghost" onClick={() => setUndoing({ planId: p.id, paymentId: m.id })}>
                               Undo
                             </Button>
                           ) : (
@@ -125,6 +126,19 @@ export function InstallmentView({ tracker }: { tracker: Tracker }) {
         </ul>
       )}
       <PlanModal trackerId={tracker.id} open={adding} onOpenChange={setAdding} />
+      <ConfirmModal
+        open={undoing !== null}
+        onOpenChange={(o) => !o && setUndoing(null)}
+        title="Undo this payment?"
+        description="The month goes back to unpaid."
+        confirmLabel="Undo payment"
+        busy={unpay.isPending}
+        onConfirm={async () => {
+          if (!undoing) return
+          await run(() => unpay.mutateAsync(undoing))
+          setUndoing(null)
+        }}
+      />
       <ConfirmModal
         open={deleting !== null}
         onOpenChange={(o) => !o && setDeleting(null)}

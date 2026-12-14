@@ -1,6 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FiX } from 'react-icons/fi'
+import { SuspendContext } from '@/components/common/modal/suspend'
 import { cn } from '@/utils/cn'
 
 interface ModalProps {
@@ -15,14 +16,16 @@ interface ModalProps {
 
 /** Radix Dialog: focus is trapped, Escape closes it and focus returns to the button that opened it. */
 export function Modal({ open, onOpenChange, title, description, children, size = 'md' }: ModalProps) {
+  const [suspended, setSuspended] = useState(false)
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
+        <Dialog.Overlay className={cn('fixed inset-0 z-40 bg-black/50', suspended && 'invisible')} />
         <Dialog.Content
           className={cn(
             'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl sm:p-6',
             size === 'lg' ? 'max-w-xl' : 'max-w-md',
+            suspended && 'invisible',
           )}
         >
           <div className="mb-4 flex items-start justify-between gap-3">
@@ -41,7 +44,7 @@ export function Modal({ open, onOpenChange, title, description, children, size =
               <FiX aria-hidden size={20} />
             </Dialog.Close>
           </div>
-          {children}
+          <SuspendContext.Provider value={setSuspended}>{children}</SuspendContext.Provider>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

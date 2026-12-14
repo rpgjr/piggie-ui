@@ -72,6 +72,8 @@ export interface Summary {
   progressFrom: string | null
   /** What the shared pool still owes members who paid from their own pocket. */
   owedToMembers: number
+  /** Cards counted in the balance. */
+  cards: { name: string; balance: number }[]
 }
 
 export interface OwedItem {

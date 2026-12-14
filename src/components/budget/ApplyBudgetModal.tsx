@@ -58,7 +58,9 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
       const n = (count: number) => `${count} ${unit}${count === 1 ? '' : 's'}`
       toast.success(result.repeating ? `This budget now repeats from ${from} on, with no end date.` : `Copied to ${n(result.applied.length)}.`)
       if (result.skipped.length > 0) {
-        toast.warning(`${n(result.skipped.length)} already had a budget and ${result.skipped.length === 1 ? 'was' : 'were'} left as ${result.skipped.length === 1 ? 'it is' : 'they are'}.`)
+        toast.warning(
+          `${n(result.skipped.length)} already had a budget and ${result.skipped.length === 1 ? 'was' : 'were'} left as ${result.skipped.length === 1 ? 'it is' : 'they are'}.`,
+        )
       }
       onClose()
     } catch (e) {
@@ -72,17 +74,17 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
         { value: 'ALL', title: 'Every month from now', hint: `Every month from ${from} on, with no end.` },
       ]
     : [
-    { value: 'CHOOSE', title: 'Months I choose', hint: `The ${cutoff} cutoff of the months you pick.` },
-    { value: 'ALL', title: 'All cutoffs, every month from now', hint: `Both cutoffs of every month from ${from} on, with no end.` },
-    { value: 'FIRST', title: 'All 1st cutoffs, every month from now', hint: `The 1st cutoff of every month from ${from} on, with no end.` },
-    { value: 'SECOND', title: 'All 2nd cutoffs, every month from now', hint: `The 2nd cutoff of every month from ${from} on, with no end.` },
+        { value: 'CHOOSE', title: 'Months I choose', hint: `The ${cutoff} cutoff of the months you pick.` },
+        { value: 'ALL', title: 'All cutoffs, every month from now', hint: `Both cutoffs of every month from ${from} on, with no end.` },
+        { value: 'FIRST', title: 'All 1st cutoffs, every month from now', hint: `The 1st cutoff of every month from ${from} on, with no end.` },
+        { value: 'SECOND', title: 'All 2nd cutoffs, every month from now', hint: `The 2nd cutoff of every month from ${from} on, with no end.` },
       ]
 
   return (
     <div className="flex flex-col gap-5">
       <p className="text-sm text-muted-foreground">
-        This copies the <span className="font-medium text-foreground">{monthly ? 'monthly' : `${cutoff} cutoff`}</span> budget of {monthLabel(year, month0)}. Every copy is separate, so you
-        can change one without touching the others.
+        This copies the <span className="font-medium text-foreground">{monthly ? 'monthly' : `${cutoff} cutoff`}</span> budget of{' '}
+        {monthLabel(year, month0)}. Every copy is separate, so you can change one without touching the others.
       </p>
 
       <fieldset className="flex flex-col gap-2">
@@ -90,7 +92,10 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
         {options.map((o) => (
           <label
             key={o.value}
-            className={cn('flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3', mode === o.value ? 'border-primary bg-primary/5' : 'border-border')}
+            className={cn(
+              'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3',
+              mode === o.value ? 'border-primary bg-primary/5' : 'border-border',
+            )}
           >
             <input type="radio" name="mode" className={cn(checkbox, 'mt-0.5')} checked={mode === o.value} onChange={() => setMode(o.value)} />
             <span className="flex flex-col">
@@ -122,10 +127,17 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
           <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={publish} onChange={(e) => setPublish(e.target.checked)} />
           <span>
             Also create their expense trackers
-            <span className="block text-xs text-muted-foreground">{repeat ? `Made on the first day of each ${unit}, so it is ready to log spending in.` : `So each ${unit} is ready to log spending in.`}</span>
+            <span className="block text-xs text-muted-foreground">
+              {repeat ? `Made on the first day of each ${unit}, so it is ready to log spending in.` : `So each ${unit} is ready to log spending in.`}
+            </span>
           </span>
         </label>
-        <label className={cn('flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm', overwrite ? 'border-destructive/50 bg-destructive/5' : 'border-border')}>
+        <label
+          className={cn(
+            'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm',
+            overwrite ? 'border-destructive/50 bg-destructive/5' : 'border-border',
+          )}
+        >
           <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
           <span>
             <span className="font-medium">Override months that already have a budget</span>
@@ -150,7 +162,13 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
           Cancel
         </Button>
         <Button onClick={submit} disabled={apply.isPending || !ready}>
-          {apply.isPending ? 'Saving…' : !ready ? 'Pick a month' : repeat ? `Repeat from ${from}` : `Copy to ${picked.length} cutoff${picked.length === 1 ? '' : 's'}`}
+          {apply.isPending
+            ? 'Saving…'
+            : !ready
+              ? 'Pick a month'
+              : repeat
+                ? `Repeat from ${from}`
+                : `Copy to ${picked.length} cutoff${picked.length === 1 ? '' : 's'}`}
         </Button>
       </div>
     </div>
@@ -167,7 +185,12 @@ export function ApplyBudgetModal({
   onOpenChange,
 }: Omit<ApplyBudgetFormProps, 'onClose'> & { open: boolean; onOpenChange: (o: boolean) => void }) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Use this budget for other months" description="Nothing is copied unless you choose it here.">
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Use this budget for other months"
+      description="Nothing is copied unless you choose it here."
+    >
       <ApplyBudgetForm trackerId={trackerId} year={year} month0={month0} slot={slot} monthly={monthly} onClose={() => onOpenChange(false)} />
     </Modal>
   )

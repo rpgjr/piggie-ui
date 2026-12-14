@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { FiExternalLink, FiPlus } from 'react-icons/fi'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AddSectionForm } from '@/components/budget/AddSectionForm'
 import { BudgetSectionCard } from '@/components/budget/BudgetSectionCard'
+import { BudgetTiles } from '@/components/budget/BudgetTiles'
+import { CardsCard } from '@/components/budget/CardsCard'
 import { BudgetSummary, type SaveState } from '@/components/budget/BudgetSummary'
 import { CutoffBar, type Cutoff } from '@/components/budget/CutoffBar'
 import { Button } from '@/components/common/button'
 import { Alert, Spinner, toast } from '@/components/common/feedback'
 import { ConfirmModal } from '@/components/common/modal'
 import { ROUTES } from '@/constants/routes'
+import { useCards } from '@/hooks/useCards'
 import {
   useAddDefaults,
   useAddSection,
@@ -48,6 +51,7 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
   const month = monthKey(cutoff.year, cutoff.month0)
   const canEdit = tracker.canEdit && !tracker.archived
   const navigate = useNavigate()
+  const cards = useCards(tracker.id)
   const [draft, setDraft] = useState<DraftItem[]>(() => draftFrom(period))
   // The budget changed on the server (for example money in added an income item). Show it now, unless there are unsaved edits.
   const [base, setBase] = useState(period)
@@ -129,8 +133,16 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
       {period.repeats && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
           <span>
-            <span className="font-semibold">Repeats every month</span> from {monthLabel(Number(period.repeats.startMonth.slice(0, 4)), Number(period.repeats.startMonth.slice(5)) - 1)} on (
-            {monthly ? 'every month' : period.repeats.slots === 'BOTH' ? 'both cutoffs' : period.repeats.slots === 'FIRST' ? 'every 1st cutoff' : 'every 2nd cutoff'}), with no end.
+            <span className="font-semibold">Repeats every month</span> from{' '}
+            {monthLabel(Number(period.repeats.startMonth.slice(0, 4)), Number(period.repeats.startMonth.slice(5)) - 1)} on (
+            {monthly
+              ? 'every month'
+              : period.repeats.slots === 'BOTH'
+                ? 'both cutoffs'
+                : period.repeats.slots === 'FIRST'
+                  ? 'every 1st cutoff'
+                  : 'every 2nd cutoff'}
+            ), with no end.
           </span>
           {canEdit && (
             <Button variant="outline" size="sm" onClick={() => setStopping(true)}>
@@ -139,9 +151,10 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
           )}
         </div>
       )}
+      <BudgetTiles trackerId={tracker.id} totals={totals} />
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <aside className="flex flex-col gap-3 lg:sticky lg:top-20 lg:order-2">
-          <BudgetSummary totals={totals} state={state} monthly={monthly}>
+          <BudgetSummary totals={totals} state={state} monthly={monthly} cards={(cards.data ?? []).filter((c) => c.includeInBudget)}>
             {canEdit && <div className="hidden lg:block">{saveButton}</div>}
             {canEdit && dirty && <p className="text-xs text-muted-foreground">Nothing is saved until you click Save budget.</p>}
             {hasExpense ? (
@@ -161,7 +174,11 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
                     <FiPlus aria-hidden size={18} /> {createExpense.isPending ? 'Creating…' : 'Create expense tracker'}
                   </Button>
                   <p className="text-xs text-muted-foreground">
-                    {!saved || dirty ? 'Save the budget first.' : monthly ? 'A budget has one expense tracker, for all its months.' : 'A budget has one expense tracker, for all its cutoffs.'}
+                    {!saved || dirty
+                      ? 'Save the budget first.'
+                      : monthly
+                        ? 'A budget has one expense tracker, for all its months.'
+                        : 'A budget has one expense tracker, for all its cutoffs.'}
                   </p>
                 </>
               )
@@ -173,19 +190,21 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
           {period.sections.map((section) => {
             const items = visible.filter((d) => d.sectionId === section.id)
             return (
-              <BudgetSectionCard
-                monthly={monthly}
-                key={section.id}
-                section={section}
-                items={items}
-                canEdit={canEdit}
-                total={section.kind === 'INCOME' ? section.total : items.reduce((t, d) => t + (parseAmount(d.amount) ?? 0), 0)}
-                onAmount={(key, text) => setDraft((prev) => prev.map((d) => (d.key === key ? { ...d, amount: text } : d)))}
-                onName={(key, text) => setDraft((prev) => prev.map((d) => (d.key === key ? { ...d, name: text } : d)))}
-                onAddItem={(sectionId, name, amount) => setDraft((prev) => [...prev, { key: newKey(), id: null, sectionId, name, amount }])}
-                onRemoveItem={(key) => setDraft((prev) => prev.filter((d) => d.key !== key))}
-                onRemoveSection={(id, name) => setRemovingSection({ id, name })}
-              />
+              <Fragment key={section.id}>
+                <BudgetSectionCard
+                  monthly={monthly}
+                  section={section}
+                  items={items}
+                  canEdit={canEdit}
+                  total={section.kind === 'INCOME' ? section.total : items.reduce((t, d) => t + (parseAmount(d.amount) ?? 0), 0)}
+                  onAmount={(key, text) => setDraft((prev) => prev.map((d) => (d.key === key ? { ...d, amount: text } : d)))}
+                  onName={(key, text) => setDraft((prev) => prev.map((d) => (d.key === key ? { ...d, name: text } : d)))}
+                  onAddItem={(sectionId, name, amount) => setDraft((prev) => [...prev, { key: newKey(), id: null, sectionId, name, amount }])}
+                  onRemoveItem={(key) => setDraft((prev) => prev.filter((d) => d.key !== key))}
+                  onRemoveSection={(id, name) => setRemovingSection({ id, name })}
+                />
+                {section.kind === 'INCOME' && <CardsCard trackerId={tracker.id} canEdit={canEdit} />}
+              </Fragment>
             )
           })}
           {canEdit &&
@@ -210,7 +229,9 @@ function BudgetEditor({ tracker, cutoff, period, onDirtyChange }: EditorProps) {
           <div className="mx-auto flex max-w-5xl items-center gap-3">
             <div className="flex min-w-0 flex-col">
               <span className="text-xs text-muted-foreground">{dirty ? 'Excess · unsaved' : 'Excess'}</span>
-              <span className={cn('truncate text-lg font-bold tabular-nums', totals.excess < 0 ? 'text-destructive' : 'text-primary')}>{formatPeso(totals.excess)}</span>
+              <span className={cn('truncate text-lg font-bold tabular-nums', totals.excess < 0 ? 'text-destructive' : 'text-primary')}>
+                {formatPeso(totals.excess)}
+              </span>
             </div>
             <div className="ml-auto w-44 shrink-0">{saveButton}</div>
           </div>
@@ -277,7 +298,8 @@ export function BudgetView({ tracker }: { tracker: Tracker }) {
         <div className="flex flex-col gap-1">
           <h2 className="text-lg font-bold">Set up your budget</h2>
           <p className="max-w-prose text-muted-foreground">
-            A budget is made of sections, like Income, Savings, Expenses and Allowance. {monthly
+            A budget is made of sections, like Income, Savings, Expenses and Allowance.{' '}
+            {monthly
               ? 'Each month then gets its own items and amounts, because what you earn and spend changes from one month to the next.'
               : 'Each cutoff then gets its own items and amounts, because what you earn and spend changes from one cutoff to the next.'}
           </p>
@@ -303,7 +325,13 @@ export function BudgetView({ tracker }: { tracker: Tracker }) {
       {period.isError && <Alert tone="error">{message(period.error)}</Alert>}
       {period.isPending && <Spinner label={monthly ? 'Loading month' : 'Loading cutoff'} />}
       {period.data && (
-        <BudgetEditor key={`${period.data.month}-${period.data.slot}`} tracker={tracker} cutoff={cutoff} period={period.data} onDirtyChange={setDirty} />
+        <BudgetEditor
+          key={`${period.data.month}-${period.data.slot}`}
+          tracker={tracker}
+          cutoff={cutoff}
+          period={period.data}
+          onDirtyChange={setDirty}
+        />
       )}
       <ConfirmModal
         open={pending !== null}

@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { FiCheck, FiPlus, FiTrash2 } from 'react-icons/fi'
+import { FiCheck } from 'react-icons/fi'
 import { Badge } from '@/components/common/badge'
-import { Button } from '@/components/common/button'
+import { AddFab } from '@/components/common/button'
 import { Card } from '@/components/common/card'
 import { Alert, ProgressBar, Spinner } from '@/components/common/feedback'
 import { ConfirmModal } from '@/components/common/modal'
+import { SettleModal } from '@/components/debt/SettleModal'
+import { Button } from '@/components/common/button'
+import { useAuth } from '@/hooks/useAuth'
+import { lentText } from '@/utils/debtWords'
+import { netsOf } from '@/utils/debtNet'
+import { DebtDetails } from '@/components/debt/DebtDetails'
 import { AddDebtModal, PaymentModal } from '@/components/debt/DebtFormModals'
-import { usePayRemaining, useDebts, useRemoveDebt, useVoidPayment } from '@/hooks/useDebts'
+import { useDebts, useRemoveDebt } from '@/hooks/useDebts'
 import { ApiError } from '@/services/api'
 import type { Tracker } from '@/types/tracker'
 import type { DebtEntry } from '@/types/debt'
@@ -25,13 +31,16 @@ function statusBadge(e: DebtEntry) {
 /** A Debt tracker: every IOU with how much of it is paid, and the payments behind that. */
 export function DebtView({ tracker }: { tracker: Tracker }) {
   const debts = useDebts(tracker.id)
-  const payRemaining = usePayRemaining(tracker.id)
+  const { user } = useAuth()
   const remove = useRemoveDebt(tracker.id)
-  const voidPayment = useVoidPayment(tracker.id)
   const [adding, setAdding] = useState(false)
+  const [tab, setTab] = useState<'OPEN' | 'SETTLED'>('OPEN')
+  const [settling, setSettling] = useState(false)
   const [paying, setPaying] = useState<DebtEntry | null>(null)
+  const [openId, setOpen] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<DebtEntry | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const opened = debts.data?.entries.find((x) => x.id === openId) ?? null
   const canEdit = tracker.canEdit && !tracker.archived
 
   async function run(action: () => Promise<unknown>) {
@@ -47,109 +56,188 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
   if (debts.isError) return <Alert tone="error">{message(debts.error)}</Alert>
   const { summary, entries } = debts.data
   const who = tracker.counterpartyName ?? 'them'
+  const shared = tracker.scope === 'SHARED'
   const heading = tracker.debtDirection === 'I_OWE' ? `What you owe ${who}` : `What ${who} owes you`
+  // Paid debts move to their own tab, so the first view is only what is still owed.
+  const openEntries = entries.filter((e) => e.status !== 'PAID')
+  const settledEntries = entries.filter((e) => e.status === 'PAID')
+  const listed = tab === 'OPEN' ? openEntries : settledEntries
+  const days = [...new Set(listed.map((e) => e.entryDate))].sort().reverse()
+  const nets = netsOf(openEntries, user?.id ?? 0)
   const pct = summary.total === 0 ? 0 : (summary.paid / summary.total) * 100
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card className="flex flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-sm font-medium text-muted-foreground">{heading}</h2>
-          {summary.overdueCount > 0 && <Badge tone="warning">{summary.overdueCount} overdue</Badge>}
+    <div className="flex flex-col gap-6 pb-20">
+      {shared && (
+        <div className="grid grid-cols-2 gap-3">
+          <Card className="flex flex-col gap-1 p-4">
+            <span className="text-sm font-medium text-muted-foreground">You are owed</span>
+            <span className="text-2xl font-bold tabular-nums text-primary">{formatPeso(summary.owedToMe)}</span>
+          </Card>
+          <Card className="flex flex-col gap-1 p-4">
+            <span className="text-sm font-medium text-muted-foreground">You owe</span>
+            <span className="text-2xl font-bold tabular-nums">{formatPeso(summary.iOwe)}</span>
+          </Card>
         </div>
-        <p className={cn('text-3xl font-bold tabular-nums', summary.remaining === 0 && summary.total > 0 && 'text-primary')}>
-          {summary.total > 0 && summary.remaining === 0 ? 'All paid' : formatPeso(summary.remaining)}
-        </p>
-        <ProgressBar value={pct} label="Share of the debt that is paid" />
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {formatPeso(summary.paid)} paid of {formatPeso(summary.total)}
-        </p>
-      </Card>
-
-      {canEdit && (
-        <Button size="lg" className="w-full sm:w-fit" onClick={() => setAdding(true)}>
-          <FiPlus aria-hidden size={20} /> Add a debt
-        </Button>
       )}
+      {shared ? (
+        <Card className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-medium text-muted-foreground">Net balance</h2>
+            {summary.overdueCount > 0 && <Badge tone="warning">{summary.overdueCount} overdue</Badge>}
+          </div>
+          {nets.length === 0 ? (
+            <p className="text-3xl font-bold text-primary">All even</p>
+          ) : (
+            nets.map((n) => (
+              <p
+                key={n.userId}
+                className={cn('flex flex-wrap items-baseline justify-between gap-x-3 text-2xl font-bold sm:text-3xl', n.amount > 0 && 'text-primary')}
+              >
+                <span>{n.amount === 0 ? `Even with ${n.name}` : n.amount < 0 ? `I owe ${n.name}` : `${n.name} owes me`}</span>
+                {n.amount !== 0 && <span className="tabular-nums">{formatPeso(Math.abs(n.amount))}</span>}
+              </p>
+            ))
+          )}
+        </Card>
+      ) : (
+        <Card className="flex flex-col gap-3 p-5">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-medium text-muted-foreground">{heading}</h2>
+            {summary.overdueCount > 0 && <Badge tone="warning">{summary.overdueCount} overdue</Badge>}
+          </div>
+          <p className={cn('text-3xl font-bold tabular-nums', summary.remaining === 0 && summary.total > 0 && 'text-primary')}>
+            {summary.total > 0 && summary.remaining === 0 ? 'All paid' : formatPeso(summary.remaining)}
+          </p>
+          <ProgressBar value={pct} label="Share of the debt that is paid" />
+          <p className="text-sm text-muted-foreground tabular-nums">
+            {formatPeso(summary.paid)} paid of {formatPeso(summary.total)}
+          </p>
+        </Card>
+      )}
+
+      {canEdit && <AddFab label="Add a debt" onClick={() => setAdding(true)} />}
       {error && <Alert tone="error">{error}</Alert>}
 
-      {entries.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">No debts recorded yet.</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {entries.map((e) => (
-            <li key={e.id}>
-              <Card className="flex flex-col gap-3 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <span className="break-words font-semibold">{e.title}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {dayLabel(e.entryDate)}
-                      {e.dueDate && ` · due ${dayLabel(e.dueDate)}`}
-                    </span>
-                  </div>
-                  {statusBadge(e)}
-                </div>
-                <ProgressBar
-                  value={(e.amountPaid / e.amount) * 100}
-                  tone={e.overdue ? 'destructive' : 'primary'}
-                  label={`${e.title} paid`}
-                />
-                <p className="text-sm tabular-nums text-muted-foreground">
-                  {formatPeso(e.amountPaid)} paid of {formatPeso(e.amount)}
-                  {e.remaining > 0 && <span className="font-semibold text-foreground"> · {formatPeso(e.remaining)} left</span>}
-                </p>
-                {e.note && <p className="text-sm text-muted-foreground">{e.note}</p>}
-                {e.payments.length > 0 && (
-                  <details className="text-sm">
-                    <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary">
-                      {e.payments.length} payment{e.payments.length > 1 ? 's' : ''}
-                    </summary>
-                    <ul className="flex flex-col divide-y divide-border">
-                      {e.payments.map((p) => (
-                        <li key={p.id} className="flex items-center justify-between gap-2 py-1">
-                          <span className="tabular-nums">
-                            {formatPeso(p.amount)} <span className="text-muted-foreground">· {dayLabel(p.paidOn)}</span>
-                          </span>
-                          {canEdit && (
-                            <button
-                              type="button"
-                              aria-label={`Undo payment of ${formatPeso(p.amount)}`}
-                              onClick={() => run(() => voidPayment.mutateAsync({ entryId: e.id, paymentId: p.id }))}
-                              className="min-h-11 px-2 text-destructive hover:underline"
-                            >
-                              Undo
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {canEdit && (
-                  <div className="flex flex-wrap gap-2">
-                    {e.remaining > 0 && (
-                      <>
-                        <Button variant="outline" onClick={() => setPaying(e)}>
-                          Add payment
-                        </Button>
-                        <Button onClick={() => run(() => payRemaining.mutateAsync(e.id))} disabled={payRemaining.isPending}>
-                          <FiCheck aria-hidden size={18} /> Mark paid
-                        </Button>
-                      </>
-                    )}
-                    <Button variant="ghost" className="ml-auto text-destructive" onClick={() => setDeleting(e)} aria-label={`Delete ${e.title}`}>
-                      <FiTrash2 aria-hidden size={18} />
-                    </Button>
-                  </div>
-                )}
-              </Card>
-            </li>
+      <div className="flex items-end justify-between gap-3 border-b border-border">
+        <div role="group" aria-label="Show debts" className="flex gap-6">
+          {(
+            [
+              ['OPEN', 'Unsettled', openEntries.length],
+              ['SETTLED', 'Settled', settledEntries.length],
+            ] as const
+          ).map(([value, label, count]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={tab === value}
+              onClick={() => setTab(value)}
+              className={cn(
+                '-mb-px min-h-11 border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring',
+                tab === value ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {label} <span className="font-normal">({count})</span>
+            </button>
           ))}
-        </ul>
+        </div>
+        {canEdit && tab === 'OPEN' && openEntries.length > 0 && (
+          <Button className="mb-2 shrink-0" onClick={() => setSettling(true)}>
+            <FiCheck aria-hidden size={16} /> Settle up
+          </Button>
+        )}
+      </div>
+
+      {listed.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
+          {entries.length === 0 ? 'No debts recorded yet.' : tab === 'OPEN' ? 'Everything is settled.' : 'Nothing settled yet.'}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-5">
+          {days.map((day) => {
+            const rows = listed.filter((e) => e.entryDate === day)
+            return (
+              <section key={day} aria-labelledby={`debt-day-${day}`} className="flex flex-col gap-2">
+                <div className="flex items-baseline justify-between gap-2 px-1">
+                  <h3 id={`debt-day-${day}`} className="text-sm font-semibold">
+                    {dayLabel(day)}
+                  </h3>
+                  <span className="text-sm tabular-nums text-muted-foreground">
+                    {formatPeso(rows.reduce((t, e) => t + e.amount, 0))} {tab === 'OPEN' ? 'lent' : 'settled'}
+                  </span>
+                </div>
+                <Card>
+                  <ul className="divide-y divide-border">
+                    {rows.map((e) => (
+                      <li key={e.id}>
+                        <button
+                          type="button"
+                          onClick={() => setOpen(e.id)}
+                          aria-label={`${e.title}, ${formatPeso(e.remaining)} left. Open details`}
+                          className="flex w-full flex-col gap-3 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 flex-col gap-1">
+                              <span className="break-words text-base font-semibold leading-tight">{e.title}</span>
+                              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground">
+                                {e.lenderName && e.borrowerName && <span className="font-medium text-foreground">{lentText(e, user?.id)}</span>}
+                                {e.dueDate && (
+                                  <span className={cn(e.overdue && 'font-medium text-destructive')}>
+                                    {e.lenderName && '· '}due {dayLabel(e.dueDate)}
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                              <span className={cn('text-lg font-bold leading-tight tabular-nums', e.remaining === 0 && 'text-primary')}>
+                                {e.remaining === 0 ? formatPeso(e.amount) : formatPeso(e.remaining)}
+                              </span>
+                              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                {e.remaining > 0 && 'left'}
+                                {statusBadge(e)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <ProgressBar
+                              value={(e.amountPaid / e.amount) * 100}
+                              tone={e.overdue ? 'destructive' : 'primary'}
+                              label={`${e.title} paid`}
+                            />
+                            <p className="text-xs tabular-nums text-muted-foreground">
+                              {formatPeso(e.amountPaid)} paid of {formatPeso(e.amount)}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
+            )
+          })}
+        </div>
       )}
 
       <AddDebtModal trackerId={tracker.id} open={adding} onOpenChange={setAdding} />
+      {opened && (
+        <DebtDetails
+          key={opened.id}
+          trackerId={tracker.id}
+          entry={opened}
+          canEdit={canEdit}
+          onClose={() => setOpen(null)}
+          onPay={() => {
+            setPaying(opened)
+            setOpen(null)
+          }}
+          onDelete={() => {
+            setDeleting(opened)
+            setOpen(null)
+          }}
+        />
+      )}
+      {settling && <SettleModal trackerId={tracker.id} open={openEntries} onClose={() => setSettling(false)} />}
       <PaymentModal trackerId={tracker.id} entry={paying} onClose={() => setPaying(null)} />
       <ConfirmModal
         open={deleting !== null}
