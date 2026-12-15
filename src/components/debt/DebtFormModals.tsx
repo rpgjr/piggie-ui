@@ -11,7 +11,9 @@ import { useAddDebt, usePayDebt, useUpdateDebt } from '@/hooks/useDebts'
 import { useAuth } from '@/hooks/useAuth'
 import { useMembers } from '@/hooks/useTrackers'
 import { Select } from '@/components/common/select'
+import { SplitOptions } from '@/components/debt/SplitOptions'
 import type { DebtEntry } from '@/types/debt'
+import { splitResult, type SplitKey } from '@/utils/debtSplit'
 import { today } from '@/utils/dates'
 import { applyApiError } from '@/utils/formErrors'
 import { formatPeso } from '@/utils/money'
@@ -47,6 +49,12 @@ export function AddDebtForm({
   const [borrowerId, setBorrowerId] = useState<string>(entry?.borrowerId ? String(entry.borrowerId) : '')
   const options = members.map((m) => ({ value: String(m.userId), label: m.userId === user?.id ? `${m.displayName} (you)` : m.displayName }))
   const borrower = borrowerId || String(members.find((m) => String(m.userId) !== lenderId)?.userId ?? '')
+  // A new debt in a shared tracker is entered like Splitwise: say who paid and how it was split. More options sets who lent and who owes by hand.
+  const others = members.filter((m) => m.userId !== user?.id)
+  const [otherId, setOtherId] = useState('')
+  const other = others.find((m) => String(m.userId) === otherId) ?? others[0]
+  const [splitKey, setSplitKey] = useState<SplitKey>('ME_EQUAL')
+  const splitting = shared && !entry
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
@@ -61,15 +69,22 @@ export function AddDebtForm({
       : { title: '', amount: '', entryDate: today(), dueDate: '', note: '' },
   })
   const watchedEntry = useWatch({ control, name: 'entryDate' })
+  const typedAmount = Number(useWatch({ control, name: 'amount' })) || 0
 
   async function onSubmit(v: DebtValues) {
     setFormError(null)
-    if (shared && lenderId === borrower) return setFormError('Choose two different people.')
+    if (shared && !splitting && lenderId === borrower) return setFormError('Choose two different people.')
+    if (splitting && !other) return setFormError('There is nobody to split with yet.')
+    const split = splitResult(splitKey, Number(v.amount))
     try {
       const input = {
-        ...(shared ? { lenderId: Number(lenderId), borrowerId: Number(borrower) } : {}),
+        ...(splitting && other
+          ? { lenderId: split.iPaid ? user?.id : other.userId, borrowerId: split.iPaid ? other.userId : user?.id }
+          : shared
+            ? { lenderId: Number(lenderId), borrowerId: Number(borrower) }
+            : {}),
         title: v.title.trim(),
-        amount: Number(v.amount),
+        amount: splitting ? split.owed : Number(v.amount),
         entryDate: v.entryDate,
         dueDate: v.dueDate || undefined,
         note: v.note.trim() || undefined,
@@ -98,7 +113,21 @@ export function AddDebtForm({
           </FormField>
         </div>
       </FormSection>
-      {shared && (
+      {splitting && other && (
+        <FormSection title="How was this split?">
+          {others.length > 1 && (
+            <FormField label="With">
+              <Select
+                value={String(other.userId)}
+                onValueChange={setOtherId}
+                options={others.map((m) => ({ value: String(m.userId), label: m.displayName }))}
+              />
+            </FormField>
+          )}
+          <SplitOptions total={typedAmount} otherName={other.displayName} value={splitKey} onChange={setSplitKey} />
+        </FormSection>
+      )}
+      {shared && !splitting && (
         <FormSection title="Who">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormField label="Who lent it">

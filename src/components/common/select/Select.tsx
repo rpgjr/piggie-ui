@@ -7,6 +7,8 @@ export interface SelectOption<T extends string = string> {
   label: string
   /** A second line under the label. */
   hint?: string
+  /** Classes for the hint line, such as a text colour. */
+  hintClassName?: string
 }
 
 export interface SelectProps<T extends string = string> {
@@ -74,7 +76,7 @@ export function Select<T extends string = string>({
               >
                 <span className="flex min-w-0 flex-col">
                   <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
-                  {option.hint && <span className="text-sm font-normal text-muted-foreground">{option.hint}</span>}
+                  {option.hint && <span className={cn('text-sm font-normal text-muted-foreground', option.hintClassName)}>{option.hint}</span>}
                 </span>
                 <RadixSelect.ItemIndicator className="absolute right-3 flex items-center text-primary">
                   <FiCheck aria-hidden size={18} />
