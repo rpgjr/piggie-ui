@@ -1,3 +1,4 @@
+import { FormActions } from '@/components/common/form'
 import { FiFlag } from 'react-icons/fi'
 import { Badge } from '@/components/common/badge'
 import { Button } from '@/components/common/button'
@@ -59,6 +60,7 @@ export function EntryDetails({
             )}
           </Row>
         )}
+        {!income && <Row label="Paid with">{entry.paidWithName ?? 'Cash'}</Row>}
         {shared && <Row label="Paid by">{payerOf(entry)}</Row>}
         {shared && (
           <Row label="Status">
@@ -72,12 +74,12 @@ export function EntryDetails({
         {income && entry.description && <Row label="Note">{entry.description}</Row>}
         {entry.note && <Row label="Details">{entry.note}</Row>}
       </dl>
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={onClose}>
           Close
         </Button>
         {canEdit && <Button onClick={onEdit}>Edit</Button>}
-      </div>
+      </FormActions>
     </div>
   )
 }

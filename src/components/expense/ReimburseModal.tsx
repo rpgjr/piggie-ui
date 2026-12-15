@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/common/button'
+import { FormActions } from '@/components/common/form'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { MoneyInput } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
@@ -68,7 +69,9 @@ function Form({ trackerId, owed, onClose }: { trackerId: number; owed: Owed[]; o
             aria-label={`Amount to pay back for ${i.description ?? 'expense'}`}
             className="w-full shrink-0 sm:w-36"
             disabled={!pick.on}
-            invalid={pick.on && (parseAmount(pick.amount) === null || (parseAmount(pick.amount) ?? 0) > i.owed || (parseAmount(pick.amount) ?? 0) <= 0)}
+            invalid={
+              pick.on && (parseAmount(pick.amount) === null || (parseAmount(pick.amount) ?? 0) > i.owed || (parseAmount(pick.amount) ?? 0) <= 0)
+            }
             value={pick.amount}
             onChange={(v) => set(i.expenseId, { amount: v })}
           />
@@ -79,7 +82,12 @@ function Form({ trackerId, owed, onClose }: { trackerId: number; owed: Owed[]; o
   return (
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="How to reimburse" className="flex gap-6 border-b border-border">
-        {([['PERSON', 'By person'], ['BULK', 'Everyone']] as const).map(([value, label]) => (
+        {(
+          [
+            ['PERSON', 'By person'],
+            ['BULK', 'Everyone'],
+          ] as const
+        ).map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -109,7 +117,11 @@ function Form({ trackerId, owed, onClose }: { trackerId: number; owed: Owed[]; o
             </div>
             <ul className="divide-y divide-border">{items(person)}</ul>
             {mode === 'PERSON' && (
-              <Button className="mt-2 self-end" disabled={reimburse.isPending || invalid || chosen(person).length === 0} onClick={() => pay([person])}>
+              <Button
+                className="mt-2 self-end"
+                disabled={reimburse.isPending || invalid || chosen(person).length === 0}
+                onClick={() => pay([person])}
+              >
                 Reimburse {person.name} {formatPeso(sum(chosen(person)))}
               </Button>
             )}
@@ -117,17 +129,19 @@ function Form({ trackerId, owed, onClose }: { trackerId: number; owed: Owed[]; o
         ))}
       </ul>
       {mode === 'PERSON' ? (
-        <p className="text-xs text-muted-foreground">Untick an expense to leave it for later, or lower an amount to pay part of it. Each button posts one payout for that person.</p>
+        <p className="text-xs text-muted-foreground">
+          Untick an expense to leave it for later, or lower an amount to pay part of it. Each button posts one payout for that person.
+        </p>
       ) : (
         <>
           <p className="text-xs text-muted-foreground">
             Posts one payout for each person with something ticked, and takes {formatPeso(sum(everyone))} out of the pool.
           </p>
-          <div className="flex justify-end">
+          <FormActions>
             <Button disabled={reimburse.isPending || invalid || everyone.length === 0} onClick={() => pay(owed)}>
               Reimburse everyone {formatPeso(sum(everyone))}
             </Button>
-          </div>
+          </FormActions>
         </>
       )}
     </div>
@@ -138,7 +152,12 @@ function Form({ trackerId, owed, onClose }: { trackerId: number; owed: Owed[]; o
 export function ReimburseModal({ trackerId, open, onOpenChange }: { trackerId: number; open: boolean; onOpenChange: (open: boolean) => void }) {
   const owed = useOwed(trackerId, open)
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="Reimburse members" description="The shared pool pays back what members paid from their own pocket.">
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Reimburse members"
+      description="The shared pool pays back what members paid from their own pocket."
+    >
       {owed.isPending ? (
         <Spinner label="Loading" />
       ) : owed.isError ? (

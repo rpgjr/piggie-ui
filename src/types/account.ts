@@ -10,6 +10,9 @@ export interface Card {
   includeInBalance: boolean
   /** Also shown in the budget's summary. */
   includeInBudget: boolean
+  /** Credit cards only. */
+  creditLimit: number | null
+  creditTargetPercent: number | null
 }
 
 export interface CardInput {
@@ -18,6 +21,8 @@ export interface CardInput {
   balance: number
   includeInBalance: boolean
   includeInBudget: boolean
+  creditLimit?: number
+  creditTargetPercent?: number
 }
 
 export type TileType = 'ALLOWANCE' | 'CARD_BALANCE' | 'ALL_CARDS_BALANCE'

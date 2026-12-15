@@ -9,6 +9,7 @@ export const trackerService = {
   archive: (id: number) => http.post<Tracker>(`/trackers/${id}/archive`),
   restore: (id: number) => http.post<Tracker>(`/trackers/${id}/restore`),
   members: (id: number) => http.get<Member[]>(`/trackers/${id}/members`),
+  people: (q: string) => http.get<Invitable[]>(`/trackers/people?q=${encodeURIComponent(q)}`),
   invitable: (id: number, q: string) => http.get<Invitable[]>(`/trackers/${id}/members/invitable?q=${encodeURIComponent(q)}`),
   addMember: (id: number, input: AddMemberInput) => http.post<Member>(`/trackers/${id}/members`, input),
   changeRole: (id: number, userId: number, role: Exclude<TrackerRole, 'OWNER'>) =>

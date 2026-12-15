@@ -12,6 +12,14 @@ export interface Subscription {
   overdue: boolean
   status: SubscriptionStatus
   startedOn: string
+  payments: SubscriptionPayment[]
+}
+
+export interface SubscriptionPayment {
+  id: number
+  dueDate: string
+  amount: number
+  paidOn: string
 }
 
 export interface SubscriptionsData {

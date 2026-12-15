@@ -1,3 +1,4 @@
+import { FormActions } from '@/components/common/form'
 import { useState } from 'react'
 import { Badge } from '@/components/common/badge'
 import { Button } from '@/components/common/button'
@@ -136,7 +137,7 @@ export function DebtDetails({ trackerId, entry, canEdit, onClose, onPay, onDelet
       onOpenChange={(o) => !o && onClose()}
       title={editing ? 'Edit debt' : entry.title}
       description={editing ? 'Something borrowed or lent.' : undefined}
-      size="lg"
+      size={editing ? 'wide' : 'lg'}
     >
       {editing ? (
         <>
@@ -179,7 +180,7 @@ export function DebtDetails({ trackerId, entry, canEdit, onClose, onPay, onDelet
           </dl>
           <PaymentsTable payments={entry.payments} />
           {canEdit && (
-            <div className="flex flex-wrap justify-end gap-2">
+            <FormActions>
               {entry.remaining > 0 && (
                 <>
                   <Button variant="outline" onClick={onPay}>
@@ -191,7 +192,7 @@ export function DebtDetails({ trackerId, entry, canEdit, onClose, onPay, onDelet
                 </>
               )}
               <Button onClick={() => setEditing(true)}>Edit</Button>
-            </div>
+            </FormActions>
           )}
         </div>
       )}

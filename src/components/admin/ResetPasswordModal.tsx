@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
+import { FormActions, FormField } from '@/components/common/form'
 import { PasswordInput } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
 import { useResetPassword } from '@/hooks/useAdminUsers'
@@ -48,14 +48,14 @@ export function ResetPasswordModal({ user, onClose }: { user: User; onClose: () 
         <FormField label="New starting password" hint="At least 8 characters." error={errors.password?.message}>
           <PasswordInput autoComplete="new-password" {...register('password')} />
         </FormField>
-        <div className="flex justify-end gap-2">
+        <FormActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={reset.isPending}>
             {reset.isPending ? 'Saving…' : 'Reset password'}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Modal>
   )

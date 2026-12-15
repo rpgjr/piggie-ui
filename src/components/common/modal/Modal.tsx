@@ -11,7 +11,7 @@ interface ModalProps {
   description?: string
   children: ReactNode
   /** Wide gives a form or a set of details more room. */
-  size?: 'md' | 'lg'
+  size?: 'md' | 'lg' | 'wide' | 'xl'
 }
 
 /** Radix Dialog: focus is trapped, Escape closes it and focus returns to the button that opened it. */
@@ -24,7 +24,7 @@ export function Modal({ open, onOpenChange, title, description, children, size =
         <Dialog.Content
           className={cn(
             'fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-5 text-card-foreground shadow-xl sm:p-6',
-            size === 'lg' ? 'max-w-xl' : 'max-w-md',
+            size === 'xl' ? 'max-w-3xl' : size === 'wide' ? 'max-w-2xl' : size === 'lg' ? 'max-w-xl' : 'max-w-md',
             suspended && 'invisible',
           )}
         >

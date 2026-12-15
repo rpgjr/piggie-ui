@@ -4,7 +4,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
+import { FormActions, FormField, FormSection } from '@/components/common/form'
 import { FormDatePicker, Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
 import { useAddDebt, usePayDebt, useUpdateDebt } from '@/hooks/useDebts'
@@ -83,36 +83,42 @@ export function AddDebtForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       {formError && <Alert tone="error">{formError}</Alert>}
-      {shared && (
+      <FormSection title="The debt">
+        <FormField label="What is it for?" error={errors.title?.message}>
+          <Input autoComplete="off" placeholder="Borrowed for rent" {...register('title')} />
+        </FormField>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Who lent it">
-            <Select value={lenderId} onValueChange={setLenderId} options={options} />
+          <FormField label="Amount (PHP)" error={errors.amount?.message}>
+            <Input inputMode="decimal" autoComplete="off" placeholder="0.00" {...register('amount')} />
           </FormField>
-          <FormField label="Who owes it">
-            <Select value={borrower} onValueChange={setBorrowerId} options={options.filter((o) => o.value !== lenderId)} />
+          <FormField label="Date" error={errors.entryDate?.message}>
+            <FormDatePicker control={control} name="entryDate" />
           </FormField>
         </div>
+      </FormSection>
+      {shared && (
+        <FormSection title="Who">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Who lent it">
+              <Select value={lenderId} onValueChange={setLenderId} options={options} />
+            </FormField>
+            <FormField label="Who owes it">
+              <Select value={borrower} onValueChange={setBorrowerId} options={options.filter((o) => o.value !== lenderId)} />
+            </FormField>
+          </div>
+        </FormSection>
       )}
-      <FormField label="What is it for?" error={errors.title?.message}>
-        <Input autoComplete="off" placeholder="Borrowed for rent" {...register('title')} />
-      </FormField>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Amount (PHP)" error={errors.amount?.message}>
-          <Input inputMode="decimal" autoComplete="off" placeholder="0.00" {...register('amount')} />
+      <FormSection title="Paying it back">
+        <FormField label="Due date (optional)" error={errors.dueDate?.message}>
+          <FormDatePicker control={control} name="dueDate" min={watchedEntry} clearable />
         </FormField>
-        <FormField label="Date" error={errors.entryDate?.message}>
-          <FormDatePicker control={control} name="entryDate" />
+        <FormField label="Note (optional)" error={errors.note?.message}>
+          <Input autoComplete="off" {...register('note')} />
         </FormField>
-      </div>
-      <FormField label="Due date (optional)" error={errors.dueDate?.message}>
-        <FormDatePicker control={control} name="dueDate" min={watchedEntry} clearable />
-      </FormField>
-      <FormField label="Note (optional)" error={errors.note?.message}>
-        <Input autoComplete="off" {...register('note')} />
-      </FormField>
-      <div className="flex justify-end gap-2">
+      </FormSection>
+      <FormActions>
         {onDelete && (
           <Button variant="danger" className="mr-auto" onClick={onDelete}>
             Delete
@@ -124,7 +130,7 @@ export function AddDebtForm({
         <Button type="submit" disabled={add.isPending || update.isPending}>
           {add.isPending || update.isPending ? 'Saving…' : entry ? 'Save changes' : 'Add debt'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   )
 }
@@ -142,7 +148,7 @@ export function AddDebtModal({
   onOpenChange: (o: boolean) => void
 }) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={entry ? 'Edit debt' : 'Add a debt'} description="Something borrowed or lent.">
+    <Modal open={open} onOpenChange={onOpenChange} size="wide" title={entry ? 'Edit debt' : 'Add a debt'} description="Something borrowed or lent.">
       <AddDebtForm trackerId={trackerId} entry={entry} onDone={() => onOpenChange(false)} />
     </Modal>
   )
@@ -176,30 +182,32 @@ function PaymentForm({ trackerId, entry, onDone }: { trackerId: number; entry: D
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       {formError && <Alert tone="error">{formError}</Alert>}
       <p className="text-sm text-muted-foreground">
         {formatPeso(entry.remaining)} is left on {entry.title}.
       </p>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Amount paid (PHP)" error={errors.amount?.message}>
-          <Input inputMode="decimal" autoComplete="off" {...register('amount')} />
+      <FormSection title="The payment">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Amount paid (PHP)" error={errors.amount?.message}>
+            <Input inputMode="decimal" autoComplete="off" {...register('amount')} />
+          </FormField>
+          <FormField label="Date" error={errors.paidOn?.message}>
+            <FormDatePicker control={control} name="paidOn" />
+          </FormField>
+        </div>
+        <FormField label="Note (optional)" error={errors.note?.message}>
+          <Input autoComplete="off" {...register('note')} />
         </FormField>
-        <FormField label="Date" error={errors.paidOn?.message}>
-          <FormDatePicker control={control} name="paidOn" />
-        </FormField>
-      </div>
-      <FormField label="Note (optional)" error={errors.note?.message}>
-        <Input autoComplete="off" {...register('note')} />
-      </FormField>
-      <div className="flex justify-end gap-2">
+      </FormSection>
+      <FormActions>
         <Button variant="outline" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" disabled={pay.isPending}>
           {pay.isPending ? 'Saving…' : 'Record payment'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   )
 }

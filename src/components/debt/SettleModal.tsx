@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
+import { FormActions, FormField, FormSection } from '@/components/common/form'
 import { DatePicker, Input, MoneyInput } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
 import { Select } from '@/components/common/select'
@@ -64,7 +64,7 @@ function PayForm({ trackerId, open: debts, onClose, start }: { trackerId: number
 
   return (
     <>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form onSubmit={submit} noValidate className="flex flex-col gap-5">
         {error && <Alert tone="error">{error}</Alert>}
         {ways.length > 1 && (
           <FormField label="Direction">
@@ -110,29 +110,31 @@ function PayForm({ trackerId, open: debts, onClose, start }: { trackerId: number
             ))}
           </ul>
         </fieldset>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Amount to pay" hint={`Up to ${formatPeso(total)}. Less than that leaves the rest owed.`}>
-            <MoneyInput value={amount} onChange={setAmount} />
+        <FormSection title="The payment">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <FormField label="Amount to pay" hint={`Up to ${formatPeso(total)}. Less than that leaves the rest owed.`}>
+              <MoneyInput value={amount} onChange={setAmount} />
+            </FormField>
+            <FormField label="Date">
+              <DatePicker value={paidOn} onChange={setPaidOn} max={today()} />
+            </FormField>
+          </div>
+          <FormField label="Note" optional>
+            <Input autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
           </FormField>
-          <FormField label="Date">
-            <DatePicker value={paidOn} onChange={setPaidOn} max={today()} />
-          </FormField>
-        </div>
-        <FormField label="Note" optional>
-          <Input autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
-        </FormField>
-        <div className="flex items-baseline justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-          <span className="text-muted-foreground">Still owed after this</span>
-          <span className="font-semibold tabular-nums">{formatPeso(Math.max(0, total - (typed ?? 0)))}</span>
-        </div>
-        <div className="flex justify-end gap-2">
+          <div className="flex items-baseline justify-between gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            <span className="text-muted-foreground">Still owed after this</span>
+            <span className="font-semibold tabular-nums">{formatPeso(Math.max(0, total - (typed ?? 0)))}</span>
+          </div>
+        </FormSection>
+        <FormActions>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={settle.isPending}>
             {settle.isPending ? 'Saving…' : 'Settle'}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </>
   )
@@ -236,50 +238,54 @@ function OffsetForm({ trackerId, pairs, onClose }: { trackerId: number; pairs: P
   const leftBack = sum(pair.back) - (typed ?? 0)
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
       {error && <Alert tone="error">{error}</Alert>}
-      {pairs.length > 1 && (
-        <FormField label="Between">
-          <Select value={pairKey} onValueChange={changePair} options={pairs.map((p) => ({ value: p.key, label: p.label }))} />
-        </FormField>
-      )}
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium">{lentText(f, user?.id)}</span>
-        {side(pair.forward)}
-      </div>
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium">{lentText(bk, user?.id)}</span>
-        {side(pair.back)}
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <FormField label="Amount to cancel" hint={`Up to ${formatPeso(cancelable)}, the smaller side.`}>
-          <MoneyInput value={amount} onChange={setAmount} />
-        </FormField>
-        <FormField label="Date">
-          <DatePicker value={paidOn} onChange={setPaidOn} max={today()} />
-        </FormField>
-      </div>
-      <FormField label="Note" optional>
-        <Input autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
-      </FormField>
-      <dl className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">{stillOwesText(f, user?.id)}</dt>
-          <dd className="font-semibold tabular-nums">{formatPeso(Math.max(0, leftForward))}</dd>
+      <FormSection title="The two sides">
+        {pairs.length > 1 && (
+          <FormField label="Between">
+            <Select value={pairKey} onValueChange={changePair} options={pairs.map((p) => ({ value: p.key, label: p.label }))} />
+          </FormField>
+        )}
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">{lentText(f, user?.id)}</span>
+          {side(pair.forward)}
         </div>
-        <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">{stillOwesText(bk, user?.id)}</dt>
-          <dd className="font-semibold tabular-nums">{formatPeso(Math.max(0, leftBack))}</dd>
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">{lentText(bk, user?.id)}</span>
+          {side(pair.back)}
         </div>
-      </dl>
-      <div className="flex justify-end gap-2">
+      </FormSection>
+      <FormSection title="The offset">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField label="Amount to cancel" hint={`Up to ${formatPeso(cancelable)}, the smaller side.`}>
+            <MoneyInput value={amount} onChange={setAmount} />
+          </FormField>
+          <FormField label="Date">
+            <DatePicker value={paidOn} onChange={setPaidOn} max={today()} />
+          </FormField>
+        </div>
+        <FormField label="Note" optional>
+          <Input autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
+        </FormField>
+        <dl className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">{stillOwesText(f, user?.id)}</dt>
+            <dd className="font-semibold tabular-nums">{formatPeso(Math.max(0, leftForward))}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">{stillOwesText(bk, user?.id)}</dt>
+            <dd className="font-semibold tabular-nums">{formatPeso(Math.max(0, leftBack))}</dd>
+          </div>
+        </dl>
+      </FormSection>
+      <FormActions>
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
         <Button type="submit" disabled={offset.isPending}>
           {offset.isPending ? 'Saving…' : 'Offset'}
         </Button>
-      </div>
+      </FormActions>
     </form>
   )
 }

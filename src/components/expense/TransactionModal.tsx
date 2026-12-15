@@ -1,14 +1,16 @@
+import { cn } from '@/utils/cn'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
+import { FormActions, FormField, FormSection } from '@/components/common/form'
 import { FormDatePicker, Input } from '@/components/common/input'
 import { ConfirmModal, Modal } from '@/components/common/modal'
 import { FormSelect, type SelectOption } from '@/components/common/select'
 import { useAddTransaction, useUndoReimbursement, useCategories, useDeleteTransaction, useEditTransaction } from '@/hooks/useTransactions'
+import { useCards } from '@/hooks/useCards'
 import { useMembers } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
 import type { Transaction, TransactionInput } from '@/types/transaction'
@@ -19,6 +21,8 @@ import { applyApiError } from '@/utils/formErrors'
 
 /** The Paid by choice for the shared pool. A select cannot hold an empty value. */
 const POOL = 'pool'
+/** The Paid with choice for cash. A select cannot hold an empty value. */
+const CASH = 'cash'
 
 const schema = z
   .object({
@@ -33,6 +37,7 @@ const schema = z
     category: z.string(),
     source: z.string(),
     paidBy: z.string(),
+    paidWith: z.string(),
     spendType: z.enum(['NONE', 'NEED', 'WANT']),
     badChoice: z.boolean(),
   })
@@ -75,6 +80,8 @@ interface FormProps {
   editing: Transaction | null
   range?: { from: string; to: string }
   itemIds?: number[]
+  /** The budget this tracker belongs to, whose cards an expense can be paid with. */
+  budgetId?: number | null
   /** A shared tracker: an expense can be paid by a member, who is then owed it back. */
   shared: boolean
   onDone: () => void
@@ -82,7 +89,8 @@ interface FormProps {
   onCancel: () => void
 }
 
-function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, onCancel }: FormProps) {
+function TransactionForm({ trackerId, editing, range, itemIds, budgetId, shared, onDone, onCancel }: FormProps) {
+  const cards = useCards(budgetId ?? 0, budgetId != null)
   const members = useMembers(trackerId)
   const categories = useCategories(trackerId)
   const add = useAddTransaction(trackerId)
@@ -110,6 +118,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
       description: editing?.description ?? '',
       category: editing?.type === 'EXPENSE' && editing.categoryId ? String(editing.categoryId) : '',
       paidBy: editing?.paidBy ? String(editing.paidBy) : POOL,
+      paidWith: editing?.paidWithId ? String(editing.paidWithId) : CASH,
       source: editing?.type === 'INCOME' ? (editing.categoryName ?? '') : 'Salary',
       spendType: editing?.spendType ?? 'NONE',
       badChoice: editing?.badChoice ?? false,
@@ -118,6 +127,21 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
   const type = useWatch({ control, name: 'type' })
 
   const income = type === 'INCOME'
+  // Cash, or one of the budget's cards. A cash account of the budget is the same as Cash here.
+  const paidWithOptions: SelectOption[] = [
+    { value: CASH, label: 'Cash' },
+    ...(cards.data ?? [])
+      .filter((c) => c.type !== 'CASH')
+      .map((c) => ({
+        value: String(c.id),
+        label: c.name,
+        hint: c.type === 'CREDIT_CARD' ? 'Credit card' : c.type === 'EWALLET' ? 'E-wallet' : 'Debit card',
+      })),
+    // A card removed since the entry was made stays on it.
+    ...(editing?.paidWithId && !(cards.data ?? []).some((c) => c.id === editing.paidWithId)
+      ? [{ value: String(editing.paidWithId), label: editing.paidWithName ?? 'Removed card' }]
+      : []),
+  ]
   const items: SelectOption[] = (categories.data ?? [])
     .filter((c) => c.group !== 'INCOME')
     // Only the items of the budget for the cutoff being shown.
@@ -156,6 +180,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
         categoryId,
         source: v.type === 'INCOME' && !isLegacy ? v.source : undefined,
         paidBy: shared && v.type === 'EXPENSE' && v.paidBy !== POOL ? Number(v.paidBy) : undefined,
+        paidWithId: v.type === 'EXPENSE' && v.paidWith !== CASH ? Number(v.paidWith) : undefined,
         spendType: v.type === 'EXPENSE' && v.spendType !== 'NONE' ? v.spendType : undefined,
         badChoice: v.type === 'EXPENSE' && v.badChoice,
       }
@@ -191,24 +216,13 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
   const busy = add.isPending || edit.isPending
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
       {formError && <Alert tone="error">{formError}</Alert>}
-      <FormField label="Type" error={errors.type?.message}>
-        <FormSelect control={control} name="type" options={TYPE_OPTIONS} />
-      </FormField>
-      <div className="grid grid-cols-2 gap-3">
-        <FormField label="Amount (PHP)" required error={errors.amount?.message}>
-          <Input inputMode="decimal" autoComplete="off" placeholder="0.00" {...register('amount')} />
-        </FormField>
-        <FormField label="Date" required error={errors.txnDate?.message}>
-          <FormDatePicker control={control} name="txnDate" min={allowed.min} max={allowed.max} />
-        </FormField>
-      </div>
-      <p className="-mt-2 text-xs text-muted-foreground">
-        Any day of this cutoff, past or up to {DAYS_AHEAD} days ahead. To log another cutoff, switch to it above.
-      </p>
       {income ? (
-        <>
+        <FormSection title="What it is">
+          <FormField label="Type" error={errors.type?.message}>
+            <FormSelect control={control} name="type" options={TYPE_OPTIONS} />
+          </FormField>
           <FormField
             label="Money in from"
             required
@@ -220,34 +234,53 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
           <FormField label="Note" optional error={errors.description?.message}>
             <Input autoComplete="off" {...register('description')} />
           </FormField>
-        </>
+        </FormSection>
       ) : (
-        <>
+        <FormSection title="What it is">
           <FormField label="What was it?" required hint="For example Lunch or Jeepney." error={errors.description?.message}>
             <Input autoComplete="off" {...register('description')} />
           </FormField>
-          {shared && (
-            <FormField
-              label="Paid by"
-              hint={
-                paidBack
-                  ? 'Part of this was already paid back, so who paid cannot change.'
-                  : 'Pick a member if they paid from their own pocket. The pool then owes them until you reimburse.'
-              }
-            >
-              <FormSelect control={control} name="paidBy" options={payerOptions} disabled={paidBack} />
-            </FormField>
-          )}
+          <FormField label="Type" error={errors.type?.message}>
+            <FormSelect control={control} name="type" options={TYPE_OPTIONS} />
+          </FormField>
           <FormField label="Budget item" required hint="The items come from the budget this tracker belongs to." error={errors.category?.message}>
             <FormSelect control={control} name="category" options={items} placeholder="Choose a budget item" />
           </FormField>
-        </>
+          {categories.isSuccess && items.length === 0 && (
+            <Alert>This budget has no spending items yet. Add some to the budget, save it, and they will show up here.</Alert>
+          )}
+        </FormSection>
       )}
-      {categories.isSuccess && !income && items.length === 0 && (
-        <Alert>This budget has no spending items yet. Add some to the budget, save it, and they will show up here.</Alert>
-      )}
-      {type === 'EXPENSE' && (
-        <>
+      <FormSection title={income ? 'Amount and date' : 'Amount and how it was paid'}>
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+          <FormField label="Amount (PHP)" required error={errors.amount?.message}>
+            <Input inputMode="decimal" autoComplete="off" placeholder="0.00" {...register('amount')} />
+          </FormField>
+          <FormField label="Date" required error={errors.txnDate?.message}>
+            <FormDatePicker control={control} name="txnDate" min={allowed.min} max={allowed.max} />
+          </FormField>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Any day of this cutoff, past or up to {DAYS_AHEAD} days ahead. To log another cutoff, switch to it above.
+        </p>
+        {!income && (
+          <div className={cn('grid grid-cols-1 items-start gap-3', shared && 'sm:grid-cols-2')}>
+            <FormField label="Paid with" hint="Cash, or one of the cards on the budget.">
+              <FormSelect control={control} name="paidWith" options={paidWithOptions} />
+            </FormField>
+            {shared && (
+              <FormField
+                label="Paid by"
+                hint={paidBack ? 'Already paid back, so who paid cannot change.' : 'A member who paid from their own pocket is owed it back.'}
+              >
+                <FormSelect control={control} name="paidBy" options={payerOptions} disabled={paidBack} />
+              </FormField>
+            )}
+          </div>
+        )}
+      </FormSection>
+      {!income && (
+        <FormSection title="About the spending">
           <FormField label="Need or want?" error={errors.spendType?.message}>
             <FormSelect control={control} name="spendType" options={SPEND_OPTIONS} />
           </FormField>
@@ -255,7 +288,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
             <input type="checkbox" className="size-5 accent-primary" {...register('badChoice')} />
             This was a bad choice
           </label>
-        </>
+        </FormSection>
       )}
       {paidBack && editing && (
         <Alert>
@@ -266,7 +299,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
           </Button>
         </Alert>
       )}
-      <div className="flex flex-wrap justify-end gap-2">
+      <FormActions>
         {editing && !paidBack && (
           <Button variant="danger" className="mr-auto" onClick={() => setConfirming(true)}>
             Delete
@@ -278,7 +311,7 @@ function TransactionForm({ trackerId, editing, range, itemIds, shared, onDone, o
         <Button type="submit" disabled={busy || (!income && items.length === 0)}>
           {busy ? 'Saving…' : editing ? 'Save changes' : 'Add'}
         </Button>
-      </div>
+      </FormActions>
       <ConfirmModal
         open={confirmingUndo}
         onOpenChange={setConfirmingUndo}
@@ -310,6 +343,7 @@ interface TransactionModalProps {
   editing: Transaction | null
   range?: { from: string; to: string }
   itemIds?: number[]
+  budgetId?: number | null
   shared?: boolean
   /** Whether the person can change entries. Everyone who can open one can read it. */
   canEdit?: boolean
@@ -322,7 +356,17 @@ const titleOf = (t: Transaction) => t.description ?? t.categoryName ?? (t.type =
  * Add an entry, or open one. An existing entry opens as read-only details, so nothing is changed by accident; Edit opens the
  * form, and Delete lives only there.
  */
-export function TransactionModal({ trackerId, open, editing, range, itemIds, shared = false, canEdit = true, onOpenChange }: TransactionModalProps) {
+export function TransactionModal({
+  trackerId,
+  open,
+  editing,
+  range,
+  itemIds,
+  budgetId,
+  shared = false,
+  canEdit = true,
+  onOpenChange,
+}: TransactionModalProps) {
   // Which entry is being edited. Closing clears it, so the same entry opens as details the next time.
   const [editFor, setEditFor] = useState<number | null>(null)
   const editMode = editing !== null && editFor === editing.id
@@ -348,7 +392,7 @@ export function TransactionModal({ trackerId, open, editing, range, itemIds, sha
     <Modal
       open={open}
       onOpenChange={close}
-      size="lg"
+      size="wide"
       title={editing ? titleOf(editing) : 'Add an entry'}
       description={editing ? 'Editing this entry' : 'Log what you spent or received.'}
     >
@@ -357,6 +401,7 @@ export function TransactionModal({ trackerId, open, editing, range, itemIds, sha
         editing={editing}
         range={range}
         itemIds={itemIds}
+        budgetId={budgetId}
         shared={shared}
         onDone={() => close(false)}
         onCancel={() => (editing ? setEditFor(null) : close(false))}

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
-import { FormField } from '@/components/common/form'
+import { FormActions, FormField, FormSection } from '@/components/common/form'
 import { Input } from '@/components/common/input'
 import { Modal } from '@/components/common/modal'
 import { FormSelect } from '@/components/common/select'
@@ -53,34 +53,38 @@ export function EditUserModal({ user, onClose }: { user: User; onClose: () => vo
 
   return (
     <Modal open onOpenChange={(open) => !open && onClose()} title={`Edit ${user.displayName}`}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         {formError && <Alert tone="error">{formError}</Alert>}
-        <FormField label="Username" error={errors.username?.message}>
-          <Input autoCapitalize="none" spellCheck={false} {...register('username')} />
-        </FormField>
-        <FormField label="Display name" error={errors.displayName?.message}>
-          <Input {...register('displayName')} />
-        </FormField>
-        <FormField label="Role" hint={isAdmin ? 'The admin role cannot be changed.' : undefined}>
-          <FormSelect
-            control={control}
-            name="role"
-            disabled={isAdmin}
-            options={[
-              ...(isAdmin ? [{ value: 'ADMIN', label: 'Admin' }] : []),
-              { value: 'CREATOR', label: 'Creator', hint: 'Can create trackers' },
-              { value: 'VIEWER', label: 'Viewer', hint: 'Read only' },
-            ]}
-          />
-        </FormField>
-        <div className="flex justify-end gap-2">
+        <FormSection title="Account">
+          <FormField label="Username" error={errors.username?.message}>
+            <Input autoCapitalize="none" spellCheck={false} {...register('username')} />
+          </FormField>
+          <FormField label="Display name" error={errors.displayName?.message}>
+            <Input {...register('displayName')} />
+          </FormField>
+        </FormSection>
+        <FormSection title="Access">
+          <FormField label="Role" hint={isAdmin ? 'The admin role cannot be changed.' : undefined}>
+            <FormSelect
+              control={control}
+              name="role"
+              disabled={isAdmin}
+              options={[
+                ...(isAdmin ? [{ value: 'ADMIN', label: 'Admin' }] : []),
+                { value: 'CREATOR', label: 'Creator', hint: 'Can create trackers' },
+                { value: 'VIEWER', label: 'Viewer', hint: 'Read only' },
+              ]}
+            />
+          </FormField>
+        </FormSection>
+        <FormActions>
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={update.isPending}>
             {update.isPending ? 'Saving…' : 'Save'}
           </Button>
-        </div>
+        </FormActions>
       </form>
     </Modal>
   )

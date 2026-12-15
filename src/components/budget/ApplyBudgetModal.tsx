@@ -1,3 +1,4 @@
+import { FormActions, FormSection } from '@/components/common/form'
 import { useState } from 'react'
 import { Button } from '@/components/common/button'
 import { Alert, toast } from '@/components/common/feedback'
@@ -87,77 +88,82 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
         {monthLabel(year, month0)}. Every copy is separate, so you can change one without touching the others.
       </p>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-semibold">Apply it to</legend>
-        {options.map((o) => (
+      <FormSection title="Apply it to">
+        <div role="radiogroup" aria-label="Apply it to" className="flex flex-col gap-2">
+          {options.map((o) => (
+            <label
+              key={o.value}
+              className={cn(
+                'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3',
+                mode === o.value ? 'border-primary bg-primary/5' : 'border-border',
+              )}
+            >
+              <input type="radio" name="mode" className={cn(checkbox, 'mt-0.5')} checked={mode === o.value} onChange={() => setMode(o.value)} />
+              <span className="flex flex-col">
+                <span className="text-sm font-medium">{o.title}</span>
+                <span className="text-xs text-muted-foreground">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        {mode === 'CHOOSE' && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="apply-months" className="text-sm font-semibold">
+              Months
+            </label>
+            <MultiSelect
+              id="apply-months"
+              aria-label="Months to copy the budget to"
+              options={pickable}
+              value={picked}
+              onValueChange={setPicked}
+              placeholder="Pick one or more months"
+            />
+          </div>
+        )}
+      </FormSection>
+
+      <FormSection title="Options">
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={publish} onChange={(e) => setPublish(e.target.checked)} />
+            <span>
+              Also create their expense trackers
+              <span className="block text-xs text-muted-foreground">
+                {repeat
+                  ? `Made on the first day of each ${unit}, so it is ready to log spending in.`
+                  : `So each ${unit} is ready to log spending in.`}
+              </span>
+            </span>
+          </label>
           <label
-            key={o.value}
             className={cn(
-              'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3',
-              mode === o.value ? 'border-primary bg-primary/5' : 'border-border',
+              'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm',
+              overwrite ? 'border-destructive/50 bg-destructive/5' : 'border-border',
             )}
           >
-            <input type="radio" name="mode" className={cn(checkbox, 'mt-0.5')} checked={mode === o.value} onChange={() => setMode(o.value)} />
-            <span className="flex flex-col">
-              <span className="text-sm font-medium">{o.title}</span>
-              <span className="text-xs text-muted-foreground">{o.hint}</span>
+            <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
+            <span>
+              <span className="font-medium">Override months that already have a budget</span>
+              <span className="block text-xs text-muted-foreground" aria-live="polite">
+                {!ready
+                  ? 'Off: months that already have a budget are left as they are.'
+                  : preview.isPending
+                    ? 'Checking which months already have a budget…'
+                    : existing === 0
+                      ? `None of these ${unit}s has a budget yet, so there is nothing to override.`
+                      : overwrite
+                        ? `On: the ${existing} ${unit}${existing === 1 ? '' : 's'} that already ${existing === 1 ? 'has' : 'have'} a budget will get this one instead. Spending already logged stays.`
+                        : `Off: the ${existing} ${unit}${existing === 1 ? '' : 's'} that already ${existing === 1 ? 'has' : 'have'} a budget ${existing === 1 ? 'stays' : 'stay'} as ${existing === 1 ? 'it is' : 'they are'}.`}
+              </span>
             </span>
           </label>
-        ))}
-      </fieldset>
-
-      {mode === 'CHOOSE' && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="apply-months" className="text-sm font-semibold">
-            Months
-          </label>
-          <MultiSelect
-            id="apply-months"
-            aria-label="Months to copy the budget to"
-            options={pickable}
-            value={picked}
-            onValueChange={setPicked}
-            placeholder="Pick one or more months"
-          />
         </div>
-      )}
-
-      <div className="flex flex-col gap-1">
-        <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-          <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={publish} onChange={(e) => setPublish(e.target.checked)} />
-          <span>
-            Also create their expense trackers
-            <span className="block text-xs text-muted-foreground">
-              {repeat ? `Made on the first day of each ${unit}, so it is ready to log spending in.` : `So each ${unit} is ready to log spending in.`}
-            </span>
-          </span>
-        </label>
-        <label
-          className={cn(
-            'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm',
-            overwrite ? 'border-destructive/50 bg-destructive/5' : 'border-border',
-          )}
-        >
-          <input type="checkbox" className={cn(checkbox, 'mt-0.5')} checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
-          <span>
-            <span className="font-medium">Override months that already have a budget</span>
-            <span className="block text-xs text-muted-foreground" aria-live="polite">
-              {!ready
-                ? 'Off: months that already have a budget are left as they are.'
-                : preview.isPending
-                  ? 'Checking which months already have a budget…'
-                  : existing === 0
-                    ? `None of these ${unit}s has a budget yet, so there is nothing to override.`
-                    : overwrite
-                      ? `On: the ${existing} ${unit}${existing === 1 ? '' : 's'} that already ${existing === 1 ? 'has' : 'have'} a budget will get this one instead. Spending already logged stays.`
-                      : `Off: the ${existing} ${unit}${existing === 1 ? '' : 's'} that already ${existing === 1 ? 'has' : 'have'} a budget ${existing === 1 ? 'stays' : 'stay'} as ${existing === 1 ? 'it is' : 'they are'}.`}
-            </span>
-          </span>
-        </label>
-      </div>
+      </FormSection>
 
       {error && <Alert tone="error">{error}</Alert>}
-      <div className="flex justify-end gap-2">
+      <FormActions>
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
@@ -170,7 +176,7 @@ function ApplyBudgetForm({ trackerId, year, month0, slot, monthly, onClose }: Ap
                 ? `Repeat from ${from}`
                 : `Copy to ${picked.length} cutoff${picked.length === 1 ? '' : 's'}`}
         </Button>
-      </div>
+      </FormActions>
     </div>
   )
 }

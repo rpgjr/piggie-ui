@@ -8,6 +8,8 @@ export const ROUTES = {
   adminUsers: '/admin/users',
   tracker: (id: number | string) => `/trackers/${id}`,
   trackerPattern: '/trackers/:id',
+  plan: (id: number | string, planId: number | string) => `/trackers/${id}/plans/${planId}`,
+  planPattern: '/trackers/:id/plans/:planId',
   trackerSettings: (id: number | string) => `/trackers/${id}/settings`,
   trackerSettingsPattern: '/trackers/:id/settings',
 }

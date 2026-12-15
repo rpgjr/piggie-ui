@@ -7,6 +7,7 @@ import { DashboardPage } from '@/pages/dashboard/DashboardPage'
 import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ChangePasswordPage } from '@/pages/auth/ChangePasswordPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { PlanPage } from '@/pages/installment/PlanPage'
 import { ArchivedPage } from '@/pages/trackers/ArchivedPage'
 import { PersonalPage } from '@/pages/trackers/PersonalPage'
 import { SharedPage } from '@/pages/trackers/SharedPage'
@@ -37,6 +38,7 @@ export function AppRoutes() {
             <Route path={ROUTES.archived} element={<ArchivedPage />} />
           </Route>
           <Route path={ROUTES.trackerPattern} element={<TrackerPage />} />
+          <Route path={ROUTES.planPattern} element={<PlanPage />} />
           <Route path={ROUTES.trackerSettingsPattern} element={<TrackerSettingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path={ROUTES.adminUsers} element={<AdminUsersPage />} />

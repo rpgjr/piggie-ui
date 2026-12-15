@@ -33,6 +33,9 @@ export interface Transaction {
   reimbursedAmount: number
   /** The day of the last payout that paid this back. */
   reimbursedOn: string | null
+  /** The budget card an expense was paid with, or null for cash. */
+  paidWithId: number | null
+  paidWithName: string | null
 }
 
 export interface TransactionInput {
@@ -45,6 +48,8 @@ export interface TransactionInput {
   source?: string
   /** Expenses in a shared tracker: the member who paid. Leave out for the shared pool. */
   paidBy?: number
+  /** The budget card the expense was paid with. Leave out for cash. */
+  paidWithId?: number
   spendType?: SpendType
   badChoice: boolean
   note?: string
@@ -74,6 +79,18 @@ export interface Summary {
   owedToMembers: number
   /** Cards counted in the balance. */
   cards: { name: string; balance: number }[]
+  /** What was spent with cash and with each card used. */
+  paidWith: PaidWith[]
+}
+
+export interface PaidWith {
+  accountId: number | null
+  name: string
+  type: 'CASH' | 'BANK' | 'EWALLET' | 'CREDIT_CARD'
+  total: number
+  /** Credit cards only. */
+  creditLimit: number | null
+  targetPercent: number | null
 }
 
 export interface OwedItem {

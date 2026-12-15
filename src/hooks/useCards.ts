@@ -5,7 +5,7 @@ import type { CardInput, TileInput } from '@/types/account'
 const cardsKey = (id: number) => ['budget', id, 'cards']
 const tilesKey = (id: number) => ['budget', id, 'tiles']
 
-export const useCards = (id: number) => useQuery({ queryKey: cardsKey(id), queryFn: () => accountService.cards(id) })
+export const useCards = (id: number, enabled = true) => useQuery({ queryKey: cardsKey(id), queryFn: () => accountService.cards(id), enabled })
 export const useTiles = (id: number) => useQuery({ queryKey: tilesKey(id), queryFn: () => accountService.tiles(id) })
 
 /** Card balances can change the money in of this cutoff, so the budget is read again too. */

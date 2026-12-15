@@ -66,7 +66,7 @@ function Row({ t, showWho, onOpen }: { t: Transaction; showWho: boolean; onOpen?
   const hasCategory = Boolean(t.categoryName && t.categoryName !== title)
   const body = (
     <>
-      <div className="flex min-w-0 flex-1 flex-col gap-1 md:flex-none md:gap-0.5">
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-1', showWho && 'md:flex-none md:gap-0.5')}>
         <span className="truncate font-medium md:leading-6">{title}</span>
         {/* A phone shows only the description and amount in a shared log; the rest opens with the entry. A wide screen has a column for each. */}
         <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground', showWho && 'hidden')}>

@@ -22,7 +22,7 @@ export function CardsCard({ trackerId, canEdit }: { trackerId: number; canEdit: 
   const [editing, setEditing] = useState<Card | 'new' | null>(null)
   const [removing, setRemoving] = useState<Card | null>(null)
   const list = cards.data ?? []
-  const total = list.reduce((t, c) => t + c.balance, 0)
+  const total = list.reduce((t, c) => t + (c.type === 'CREDIT_CARD' ? 0 : c.balance), 0)
 
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card text-card-foreground">
@@ -49,7 +49,7 @@ export function CardsCard({ trackerId, canEdit }: { trackerId: number; canEdit: 
                   {c.includeInBudget && <Badge tone="info">In budget</Badge>}
                 </span>
               </div>
-              <span className="tabular-nums">{formatPeso(c.balance)}</span>
+              <span className="tabular-nums">{c.type === 'CREDIT_CARD' ? `${formatPeso(c.creditLimit ?? 0)} limit` : formatPeso(c.balance)}</span>
               {canEdit && (
                 <>
                   <button type="button" aria-label={`Edit ${c.name}`} className={iconButton} onClick={() => setEditing(c)}>

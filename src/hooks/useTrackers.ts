@@ -33,6 +33,9 @@ export const useUpdateTracker = () =>
   useRefreshing(({ id, input }: { id: number; input: UpdateTrackerInput }) => trackerService.update(id, input), 'Changes saved')
 export const useArchiveTracker = () => useRefreshing(trackerService.archive, 'Tracker archived')
 export const useRestoreTracker = () => useRefreshing(trackerService.restore, 'Tracker restored')
+/** Accounts matching a search, for choosing who a new debt tracker is shared with. */
+export const usePeople = (query: string) =>
+  useQuery({ queryKey: ['people', query], queryFn: () => trackerService.people(query), enabled: query.length > 0 })
 /** People matching a search who can still be invited. Nothing is asked for until there is something to search. */
 export const useInvitable = (id: number, query: string) =>
   useQuery({ queryKey: [...members(id), 'invitable', query], queryFn: () => trackerService.invitable(id, query), enabled: query.length > 0 })

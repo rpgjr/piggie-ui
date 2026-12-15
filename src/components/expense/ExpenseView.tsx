@@ -5,6 +5,7 @@ import { CutoffBar, type Cutoff } from '@/components/budget/CutoffBar'
 import { AddFab, Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
 import { PeriodBar, type Period } from '@/components/expense/PeriodBar'
+import { PaymentMethods } from '@/components/expense/PaymentMethods'
 import { SpendingInsights } from '@/components/expense/SpendingInsights'
 import { SummaryTiles } from '@/components/expense/SummaryTiles'
 import { TransactionList, type DateOrder } from '@/components/expense/TransactionList'
@@ -83,6 +84,7 @@ function Ledger({ tracker, from, to, fixedRange, itemIds, header }: LedgerProps)
         // The fold is a phone feature: from sm up the summary is always shown.
         <div className={cn('flex flex-col gap-6', !summaryOpen && 'hidden sm:flex')}>
           <SummaryTiles summary={summary.data} />
+          <PaymentMethods paidWith={summary.data.paidWith} />
           <SpendingInsights summary={summary.data} />
         </div>
       )}
@@ -120,6 +122,7 @@ function Ledger({ tracker, from, to, fixedRange, itemIds, header }: LedgerProps)
         editing={modal.editing}
         range={fixedRange ? { from, to } : undefined}
         itemIds={itemIds}
+        budgetId={tracker.parentTrackerId}
         shared={shared}
         canEdit={canAdd}
         onOpenChange={(open) => setModal((m) => ({ ...m, open }))}
