@@ -1,5 +1,5 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { toast, Toaster } from '@/components/common/feedback'
 import { AuthProvider } from '@/context/AuthContext'
 import { AppRoutes } from '@/routes/AppRoutes'
@@ -20,13 +20,14 @@ const queryClient = new QueryClient({
   }),
 })
 
+// A data router, so a page with unsaved changes can stop the person from leaving it.
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }])
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
+        <RouterProvider router={router} />
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>

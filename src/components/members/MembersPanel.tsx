@@ -29,6 +29,7 @@ export function MembersPanel({ tracker }: { tracker: Tracker }) {
   const changeRole = useChangeRole()
   const remove = useRemoveMember()
   const [leaving, setLeaving] = useState<Member | null>(null)
+  const [rolePick, setRolePick] = useState<{ member: Member; role: Invitable } | null>(null)
   const [rowError, setRowError] = useState<string | null>(null)
   async function run(action: () => Promise<unknown>) {
     setRowError(null)
@@ -64,7 +65,7 @@ export function MembersPanel({ tracker }: { tracker: Tracker }) {
                   className="w-40"
                   value={m.role as Invitable}
                   options={ROLE_OPTIONS}
-                  onValueChange={(role) => run(() => changeRole.mutateAsync({ id: tracker.id, userId: m.userId, role }))}
+                  onValueChange={(role) => role !== m.role && setRolePick({ member: m, role })}
                 />
               ) : (
                 <Badge tone={m.role === 'OWNER' ? 'primary' : 'neutral'}>{TRACKER_ROLE_LABEL[m.role]}</Badge>
@@ -85,6 +86,19 @@ export function MembersPanel({ tracker }: { tracker: Tracker }) {
         })}
       </ul>
       {isOwner && <InvitePicker trackerId={tracker.id} />}
+      <ConfirmModal
+        open={rolePick !== null}
+        onOpenChange={(o) => !o && setRolePick(null)}
+        title="Change this role?"
+        description={`${rolePick?.member.displayName ?? 'This person'} will become ${rolePick ? TRACKER_ROLE_LABEL[rolePick.role].toLowerCase() : ''}.`}
+        confirmLabel="Save role"
+        busy={changeRole.isPending}
+        onConfirm={async () => {
+          if (!rolePick) return
+          await run(() => changeRole.mutateAsync({ id: tracker.id, userId: rolePick.member.userId, role: rolePick.role }))
+          setRolePick(null)
+        }}
+      />
       <ConfirmModal
         open={leaving !== null}
         onOpenChange={(o) => !o && setLeaving(null)}

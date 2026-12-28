@@ -1,4 +1,3 @@
-import { cn } from '@/utils/cn'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
@@ -264,10 +263,13 @@ function TransactionForm({ trackerId, editing, range, itemIds, budgetId, shared,
           Any day of this cutoff, past or up to {DAYS_AHEAD} days ahead. To log another cutoff, switch to it above.
         </p>
         {!income && (
-          <div className={cn('grid grid-cols-1 items-start gap-3', shared && 'sm:grid-cols-2')}>
-            <FormField label="Paid with" hint="Cash, or one of the cards on the budget.">
-              <FormSelect control={control} name="paidWith" options={paidWithOptions} />
-            </FormField>
+          // A shared tracker goes by who paid. Paid with is for a personal one.
+          <div className="grid grid-cols-1 items-start gap-3">
+            {!shared && (
+              <FormField label="Paid with" hint="Cash, or one of the cards on the budget.">
+                <FormSelect control={control} name="paidWith" options={paidWithOptions} />
+              </FormField>
+            )}
             {shared && (
               <FormField
                 label="Paid by"

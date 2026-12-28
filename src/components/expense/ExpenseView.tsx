@@ -13,6 +13,7 @@ import { ReimburseModal } from '@/components/expense/ReimburseModal'
 import { TransactionModal } from '@/components/expense/TransactionModal'
 import { ROUTES } from '@/constants/routes'
 import { useBudgetPeriod } from '@/hooks/useBudget'
+import { useExpenseViews } from '@/hooks/useExpenseViews'
 import { useTracker } from '@/hooks/useTrackers'
 import { useSummary, useTransactions } from '@/hooks/useTransactions'
 import { ApiError } from '@/services/api'
@@ -84,7 +85,7 @@ function Ledger({ tracker, from, to, fixedRange, itemIds, header }: LedgerProps)
         // The fold is a phone feature: from sm up the summary is always shown.
         <div className={cn('flex flex-col gap-6', !summaryOpen && 'hidden sm:flex')}>
           <SummaryTiles summary={summary.data} />
-          <PaymentMethods paidWith={summary.data.paidWith} />
+          {!shared && <PaymentMethods paidWith={summary.data.paidWith} />}
           <SpendingInsights summary={summary.data} />
         </div>
       )}
@@ -149,9 +150,13 @@ function LinkedLedger({ tracker, budget }: { tracker: Tracker; budget: Tracker }
   const cutoffDay1 = budget.cutoffDay1 ?? 15
   const [params, setParams] = useSearchParams()
   const [cutoff, setCutoff] = useState<Cutoff>(() => readCutoff(params, cutoffDay1))
-  const [view, setView] = useState<View>(() =>
+  const { views } = useExpenseViews(tracker.id)
+  const [picked, setView] = useState<View>(() =>
     params.get('view') === 'cutoff' ? 'CUTOFF' : params.get('view') === 'month' || monthlyBudget ? 'MONTH' : 'CUTOFF',
   )
+  // The setting can allow only one way of reading. The tabs then go away and that way is used.
+  const shown = VIEWS.filter((v) => views === 'BOTH' || v.value === views)
+  const view = shown.some((v) => v.value === picked) ? picked : shown[0].value
   const sync = (c: Cutoff, v: View) =>
     setParams({ month: monthKey(c.year, c.month0), slot: String(c.slot), view: v === 'MONTH' ? 'month' : 'cutoff' }, { replace: true })
   const go = (c: Cutoff) => {
@@ -176,22 +181,24 @@ function LinkedLedger({ tracker, budget }: { tracker: Tracker; budget: Tracker }
   const hint = view === 'CUTOFF' ? `Covers ${shortDay(range.from)} to ${shortDay(range.to)}. Entries have to fall in these days.` : undefined
   const header = (
     <div className="flex flex-col gap-2">
-      <div role="group" aria-label="Show spending" className="flex gap-6 border-b border-border">
-        {VIEWS.map((v) => (
-          <button
-            key={v.value}
-            type="button"
-            aria-pressed={view === v.value}
-            onClick={() => pick(v.value)}
-            className={cn(
-              '-mb-px min-h-11 border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring',
-              view === v.value ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {v.label}
-          </button>
-        ))}
-      </div>
+      {shown.length > 1 && (
+        <div role="group" aria-label="Show spending" className="flex gap-6 border-b border-border">
+          {shown.map((v) => (
+            <button
+              key={v.value}
+              type="button"
+              aria-pressed={view === v.value}
+              onClick={() => pick(v.value)}
+              className={cn(
+                '-mb-px min-h-11 border-b-2 px-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring',
+                view === v.value ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      )}
       <CutoffBar value={cutoff} cutoffDay1={cutoffDay1} onChange={go} hint={hint} monthly={view === 'MONTH'} />
       <p className="text-center text-xs text-muted-foreground">
         Missed a day? Switch to an earlier {view === 'MONTH' ? 'month' : 'cutoff or month'} and log it there.

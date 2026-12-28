@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { z } from 'zod'
-import { Button } from '@/components/common/button'
 import { Alert } from '@/components/common/feedback'
 import { FormField } from '@/components/common/form'
 import { Input } from '@/components/common/input'
+import type { SectionChange } from '@/components/settings/sectionHandle'
 import { ROUTES } from '@/constants/routes'
 import { TRACKER_ROLE_LABEL, TRACKER_TYPE_LABEL } from '@/constants/tracker'
 import { useUpdateTracker } from '@/hooks/useTrackers'
@@ -45,16 +45,17 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 /** The name, the note and the few settings that belong to this kind of tracker. Only the owner can change them. */
-export function GeneralSettings({ tracker }: { tracker: Tracker }) {
+export function GeneralSettings({ tracker, onChange }: { tracker: Tracker; onChange?: SectionChange }) {
   const update = useUpdateTracker()
   const isOwner = tracker.myRole === 'OWNER'
   const editable = isOwner && !tracker.archived
   const [formError, setFormError] = useState<string | null>(null)
   const {
     register,
-    handleSubmit,
+    trigger,
     reset,
     setError,
+    getValues,
     formState: { errors, isDirty },
   } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -67,7 +68,13 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
     },
   })
 
-  async function onSubmit(v: Values) {
+  const latest = useRef({ validate: () => trigger(), save: () => onSubmit(getValues()) })
+  useEffect(() => {
+    latest.current = { validate: () => trigger(), save: () => onSubmit(getValues()) }
+  })
+  useEffect(() => onChange?.({ dirty: isDirty, validate: () => latest.current.validate(), save: () => latest.current.save() }), [isDirty, onChange])
+
+  async function onSubmit(v: Values): Promise<boolean> {
     setFormError(null)
     try {
       const saved = await update.mutateAsync({
@@ -88,8 +95,10 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
         cutoffDay2: saved.cutoffDay2 ? String(saved.cutoffDay2) : '',
         counterpartyName: saved.counterpartyName ?? '',
       })
+      return true
     } catch (e) {
       setFormError(applyApiError(e, setError))
+      return false
     }
   }
 
@@ -97,7 +106,7 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
     <div className="flex flex-col gap-5">
       {!isOwner && <Alert>Only the owner can change these. You can see them here.</Alert>}
       {tracker.archived && isOwner && <Alert>This tracker is archived. Restore it below to change its settings.</Alert>}
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+      <form onSubmit={(e) => e.preventDefault()} noValidate className="flex flex-col gap-4">
         {formError && <Alert tone="error">{formError}</Alert>}
         <FormField label="Name" error={errors.name?.message}>
           <Input autoComplete="off" disabled={!editable} {...register('name')} />
@@ -133,15 +142,6 @@ export function GeneralSettings({ tracker }: { tracker: Tracker }) {
           <FormField label={tracker.debtDirection === 'I_OWE' ? 'Who you owe' : 'Who owes you'} error={errors.counterpartyName?.message}>
             <Input autoComplete="off" disabled={!editable} {...register('counterpartyName')} />
           </FormField>
-        )}
-
-        {editable && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" disabled={!isDirty || update.isPending}>
-              {update.isPending ? 'Saving…' : 'Save changes'}
-            </Button>
-            {isDirty && !update.isPending && <span className="text-sm text-muted-foreground">Unsaved changes</span>}
-          </div>
         )}
       </form>
 

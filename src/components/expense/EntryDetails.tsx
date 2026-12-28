@@ -60,7 +60,7 @@ export function EntryDetails({
             )}
           </Row>
         )}
-        {!income && <Row label="Paid with">{entry.paidWithName ?? 'Cash'}</Row>}
+        {!income && !shared && <Row label="Paid with">{entry.paidWithName ?? 'Cash'}</Row>}
         {shared && <Row label="Paid by">{payerOf(entry)}</Row>}
         {shared && (
           <Row label="Status">
