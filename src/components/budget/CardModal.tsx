@@ -42,7 +42,8 @@ export function CardModal({ card, busy, onSave, onClose }: CardModalProps) {
     const percent = Number(target)
     if (!name.trim()) return setError('Enter a name for the card.')
     if (credit && (limitAmount === null || limitAmount <= 0)) return setError('Enter the credit limit, like 50000.')
-    if (credit && (!Number.isInteger(percent) || percent < 1 || percent > 100)) return setError('Enter a percent from 1 to 100.')
+    if (credit && (!/^\d+(\.\d{1,2})?$/.test(target.trim()) || percent < 0.01 || percent > 100))
+      return setError('Enter a percent from 0.01 to 100, like 7.69.')
     if (!credit && amount === null) return setError('Enter a balance like 5000 or 5000.50.')
     setError(null)
     try {
@@ -88,7 +89,7 @@ export function CardModal({ card, busy, onSave, onClose }: CardModalProps) {
               <MoneyInput placeholder="0.00" value={limit} onChange={setLimit} />
             </FormField>
             <FormField label="Keep usage under (%)" hint="You are told how much of this share of the limit is left. 30 is a common target.">
-              <Input inputMode="numeric" autoComplete="off" value={target} onChange={(e) => setTarget(e.target.value)} />
+              <Input inputMode="decimal" autoComplete="off" value={target} onChange={(e) => setTarget(e.target.value)} />
             </FormField>
           </FormSection>
         ) : (
