@@ -174,13 +174,26 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
                           type="button"
                           onClick={() => setOpen(e.id)}
                           aria-label={`${e.title}, ${formatPeso(e.remaining)} left. Open details`}
-                          className="flex w-full flex-col gap-3 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          className={cn(
+                            'flex w-full flex-col gap-3 border-l-4 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                            // Green when you lent it and are owed. Orange when you borrowed it and owe.
+                            e.lenderId === user?.id ? 'border-l-primary' : e.borrowerId === user?.id ? 'border-l-amber-500' : 'border-l-transparent',
+                          )}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex min-w-0 flex-col gap-1">
                               <span className="break-words text-base font-semibold leading-tight">{e.title}</span>
                               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground">
-                                {e.lenderName && e.borrowerName && <span className="font-medium text-foreground">{lentText(e, user?.id)}</span>}
+                                {e.lenderName && e.borrowerName && (
+                                  <span
+                                    className={cn(
+                                      'font-medium',
+                                      e.lenderId === user?.id ? 'text-primary' : e.borrowerId === user?.id ? 'text-amber-500' : 'text-foreground',
+                                    )}
+                                  >
+                                    {lentText(e, user?.id)}
+                                  </span>
+                                )}
                                 {e.dueDate && (
                                   <span className={cn(e.overdue && 'font-medium text-destructive')}>
                                     {e.lenderName && '· '}due {dayLabel(e.dueDate)}
