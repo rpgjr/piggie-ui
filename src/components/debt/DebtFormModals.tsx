@@ -13,7 +13,7 @@ import { useMembers } from '@/hooks/useTrackers'
 import { Select } from '@/components/common/select'
 import { SplitOptions } from '@/components/debt/SplitOptions'
 import type { DebtEntry } from '@/types/debt'
-import { splitResult, type SplitKey } from '@/utils/debtSplit'
+import { isCustom, splitResult, type SplitKey } from '@/utils/debtSplit'
 import { today } from '@/utils/dates'
 import { applyApiError } from '@/utils/formErrors'
 import { formatPeso } from '@/utils/money'
@@ -54,6 +54,8 @@ export function AddDebtForm({
   const [otherId, setOtherId] = useState('')
   const other = others.find((m) => String(m.userId) === otherId) ?? others[0]
   const [splitKey, setSplitKey] = useState<SplitKey>('ME_EQUAL')
+  const [customShare, setCustomShare] = useState('')
+  const [customError, setCustomError] = useState<string | undefined>()
   const splitting = shared && !entry
   const [formError, setFormError] = useState<string | null>(null)
   const {
@@ -75,7 +77,12 @@ export function AddDebtForm({
     setFormError(null)
     if (shared && !splitting && lenderId === borrower) return setFormError('Choose two different people.')
     if (splitting && !other) return setFormError('There is nobody to split with yet.')
-    const split = splitResult(splitKey, Number(v.amount))
+    const total = Number(v.amount)
+    const split = splitResult(splitKey, total, Number(customShare) || 0)
+    setCustomError(undefined)
+    if (splitting && isCustom(splitKey) && !(split.owed > 0 && split.owed <= total)) {
+      return setCustomError(`Enter an amount from 0.01 to ${total}.`)
+    }
     try {
       const input = {
         ...(splitting && other
@@ -85,6 +92,12 @@ export function AddDebtForm({
             : {}),
         title: v.title.trim(),
         amount: splitting ? split.owed : Number(v.amount),
+        // The whole bill stays on record, so a debt split in two still shows what was spent altogether.
+        ...(splitting
+          ? { totalAmount: total }
+          : entry?.totalAmount && entry.totalAmount >= Number(v.amount)
+            ? { totalAmount: entry.totalAmount }
+            : {}),
         entryDate: v.entryDate,
         dueDate: v.dueDate || undefined,
         note: v.note.trim() || undefined,
@@ -105,7 +118,7 @@ export function AddDebtForm({
           <Input autoComplete="off" placeholder="Borrowed for rent" {...register('title')} />
         </FormField>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="Amount (PHP)" error={errors.amount?.message}>
+          <FormField label={splitting ? 'Total amount (PHP)' : 'Amount (PHP)'} error={errors.amount?.message}>
             <Input inputMode="decimal" autoComplete="off" placeholder="0.00" {...register('amount')} />
           </FormField>
           <FormField label="Date" error={errors.entryDate?.message}>
@@ -124,7 +137,15 @@ export function AddDebtForm({
               />
             </FormField>
           )}
-          <SplitOptions total={typedAmount} otherName={other.displayName} value={splitKey} onChange={setSplitKey} />
+          <SplitOptions
+            total={typedAmount}
+            otherName={other.displayName}
+            value={splitKey}
+            onChange={setSplitKey}
+            custom={customShare}
+            onCustomChange={setCustomShare}
+            error={customError}
+          />
         </FormSection>
       )}
       {shared && !splitting && (

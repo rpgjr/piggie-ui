@@ -163,7 +163,12 @@ export function DebtDetails({ trackerId, entry, canEdit, onClose, onPay, onDelet
                 <span className={cn(entry.overdue && 'font-medium text-destructive')}>{dayLabel(entry.dueDate)}</span>
               </Row>
             )}
-            <Row label="Amount">
+            {entry.totalAmount !== null && entry.totalAmount !== entry.amount && (
+              <Row label="Total bill">
+                <span className="tabular-nums">{formatPeso(entry.totalAmount)}</span>
+              </Row>
+            )}
+            <Row label={entry.totalAmount !== null && entry.totalAmount !== entry.amount ? 'Owed' : 'Amount'}>
               <span className="tabular-nums">{formatPeso(entry.amount)}</span>
             </Row>
             <Row label="Paid">

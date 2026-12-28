@@ -194,6 +194,11 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
                                     {lentText(e, user?.id)}
                                   </span>
                                 )}
+                                {e.totalAmount !== null && e.totalAmount !== e.amount && (
+                                  <span>
+                                    · of {formatPeso(e.totalAmount)} bill
+                                  </span>
+                                )}
                                 {e.dueDate && (
                                   <span className={cn(e.overdue && 'font-medium text-destructive')}>
                                     {e.lenderName && '· '}due {dayLabel(e.dueDate)}

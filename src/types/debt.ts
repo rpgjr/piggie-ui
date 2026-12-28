@@ -11,6 +11,8 @@ export interface DebtEntry {
   id: number
   title: string
   amount: number
+  /** The whole bill a split debt came from. Null when it was not split. amount is the part that is owed. */
+  totalAmount: number | null
   amountPaid: number
   remaining: number
   entryDate: string
@@ -40,6 +42,8 @@ export interface DebtEntryInput {
   note?: string
   lenderId?: number
   borrowerId?: number
+  /** The whole bill, when amount is only one person's share of it. */
+  totalAmount?: number
 }
 
 /** One payment spread over the chosen debts, oldest first. */
