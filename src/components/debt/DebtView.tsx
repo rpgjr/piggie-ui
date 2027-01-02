@@ -5,6 +5,7 @@ import { AddFab } from '@/components/common/button'
 import { Card } from '@/components/common/card'
 import { Alert, ProgressBar, Spinner } from '@/components/common/feedback'
 import { ConfirmModal } from '@/components/common/modal'
+import { ReceiptsList } from '@/components/debt/ReceiptsList'
 import { SettleModal } from '@/components/debt/SettleModal'
 import { Button } from '@/components/common/button'
 import { useAuth } from '@/hooks/useAuth'
@@ -12,7 +13,7 @@ import { lentText } from '@/utils/debtWords'
 import { netsOf } from '@/utils/debtNet'
 import { DebtDetails } from '@/components/debt/DebtDetails'
 import { AddDebtModal, PaymentModal } from '@/components/debt/DebtFormModals'
-import { useDebts, useRemoveDebt } from '@/hooks/useDebts'
+import { useDebtReceipts, useDebts, useRemoveDebt } from '@/hooks/useDebts'
 import { ApiError } from '@/services/api'
 import type { Tracker } from '@/types/tracker'
 import type { DebtEntry } from '@/types/debt'
@@ -34,7 +35,8 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
   const { user } = useAuth()
   const remove = useRemoveDebt(tracker.id)
   const [adding, setAdding] = useState(false)
-  const [tab, setTab] = useState<'OPEN' | 'SETTLED'>('OPEN')
+  const [tab, setTab] = useState<'OPEN' | 'SETTLED' | 'RECEIPTS'>('OPEN')
+  const receipts = useDebtReceipts(tracker.id)
   const [settling, setSettling] = useState(false)
   const [paying, setPaying] = useState<DebtEntry | null>(null)
   const [openId, setOpen] = useState<number | null>(null)
@@ -61,7 +63,7 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
   // Paid debts move to their own tab, so the first view is only what is still owed.
   const openEntries = entries.filter((e) => e.status !== 'PAID')
   const settledEntries = entries.filter((e) => e.status === 'PAID')
-  const listed = tab === 'OPEN' ? openEntries : settledEntries
+  const listed = tab === 'OPEN' ? openEntries : tab === 'SETTLED' ? settledEntries : []
   const days = [...new Set(listed.map((e) => e.entryDate))].sort().reverse()
   const nets = netsOf(openEntries, user?.id ?? 0)
   const pct = summary.total === 0 ? 0 : (summary.paid / summary.total) * 100
@@ -125,6 +127,7 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
             [
               ['OPEN', 'Unsettled', openEntries.length],
               ['SETTLED', 'Settled', settledEntries.length],
+              ['RECEIPTS', 'Receipts', receipts.data?.length ?? 0],
             ] as const
           ).map(([value, label, count]) => (
             <button
@@ -148,7 +151,9 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
         )}
       </div>
 
-      {listed.length === 0 ? (
+      {tab === 'RECEIPTS' ? (
+        <ReceiptsList trackerId={tracker.id} />
+      ) : listed.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">
           {entries.length === 0 ? 'No debts recorded yet.' : tab === 'OPEN' ? 'Everything is settled.' : 'Nothing settled yet.'}
         </p>
@@ -194,11 +199,7 @@ export function DebtView({ tracker }: { tracker: Tracker }) {
                                     {lentText(e, user?.id)}
                                   </span>
                                 )}
-                                {e.totalAmount !== null && e.totalAmount !== e.amount && (
-                                  <span>
-                                    · of {formatPeso(e.totalAmount)} bill
-                                  </span>
-                                )}
+                                {e.totalAmount !== null && e.totalAmount !== e.amount && <span>· of {formatPeso(e.totalAmount)} bill</span>}
                                 {e.dueDate && (
                                   <span className={cn(e.overdue && 'font-medium text-destructive')}>
                                     {e.lenderName && '· '}due {dayLabel(e.dueDate)}

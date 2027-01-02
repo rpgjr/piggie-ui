@@ -7,7 +7,8 @@ import { Modal } from '@/components/common/modal'
 import { Select } from '@/components/common/select'
 import { useAuth } from '@/hooks/useAuth'
 import { lentText, pairText, stillOwesText } from '@/utils/debtWords'
-import { useOffsetDebts, useSettleDebts } from '@/hooks/useDebts'
+import { ReceiptActions } from '@/components/debt/ReceiptsList'
+import { useDebtReceipts, useOffsetDebts, useSettleDebts } from '@/hooks/useDebts'
 import { ApiError } from '@/services/api'
 import type { DebtEntry } from '@/types/debt'
 import { parseAmount } from '@/utils/budgetTotals'
@@ -22,7 +23,19 @@ const money = (n: number) => String(Math.round(n * 100) / 100)
  * Pay one debt or several with one payment. Tick the debts, change the amount if only part is being paid: it is spread
  * oldest first and whatever is not covered stays owed. The debts have to go the same way, so one direction is shown at a time.
  */
-function PayForm({ trackerId, open: debts, onClose, start }: { trackerId: number; open: DebtEntry[]; onClose: () => void; start?: DebtEntry }) {
+function PayForm({
+  trackerId,
+  open: debts,
+  onClose,
+  onSettled,
+  start,
+}: {
+  trackerId: number
+  open: DebtEntry[]
+  onClose: () => void
+  onSettled: (receiptId: number | null) => void
+  start?: DebtEntry
+}) {
   const settle = useSettleDebts(trackerId)
   const { user } = useAuth()
   const ways = [...new Map(debts.map((e) => [wayOf(e), wayLabel(e, user?.id)])).entries()]
@@ -55,8 +68,8 @@ function PayForm({ trackerId, open: debts, onClose, start }: { trackerId: number
     if (typed > total + 0.005) return setError(`That is more than the ${formatPeso(total)} left on these debts.`)
     setError(null)
     try {
-      await settle.mutateAsync({ entryIds: chosen.map((c) => c.id), amount: typed, paidOn, note: note.trim() || undefined })
-      onClose()
+      const done = await settle.mutateAsync({ entryIds: chosen.map((c) => c.id), amount: typed, paidOn, note: note.trim() || undefined })
+      onSettled(done.receiptId ?? null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
     }
@@ -164,7 +177,17 @@ function pairsOf(debts: DebtEntry[], me?: number): Pair[] {
 }
 
 /** Cancel what two people owe each other: the same amount comes off the debts both ways. */
-function OffsetForm({ trackerId, pairs, onClose }: { trackerId: number; pairs: Pair[]; onClose: () => void }) {
+function OffsetForm({
+  trackerId,
+  pairs,
+  onClose,
+  onSettled,
+}: {
+  trackerId: number
+  pairs: Pair[]
+  onClose: () => void
+  onSettled: (receiptId: number | null) => void
+}) {
   const offset = useOffsetDebts(trackerId)
   const { user } = useAuth()
   const [pairKey, setPairKey] = useState(pairs[0]?.key ?? '')
@@ -197,13 +220,13 @@ function OffsetForm({ trackerId, pairs, onClose }: { trackerId: number; pairs: P
     if (typed > cancelable + 0.005) return setError(`The most that can be cancelled is ${formatPeso(cancelable)}.`)
     setError(null)
     try {
-      await offset.mutateAsync({
+      const done = await offset.mutateAsync({
         entryIds: [...pair.forward, ...pair.back].filter((d) => picked.has(d.id)).map((d) => d.id),
         amount: typed,
         paidOn,
         note: note.trim() || undefined,
       })
-      onClose()
+      onSettled(done.receiptId ?? null)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reach the server.')
     }
@@ -305,6 +328,10 @@ export function SettleModal({
   const { user } = useAuth()
   const pairs = pairsOf(debts, user?.id)
   const [mode, setMode] = useState<'PAY' | 'OFFSET'>('PAY')
+  // After settling, the modal shows the receipt instead of closing, so it can be saved right away.
+  const [settled, setSettled] = useState<{ receiptId: number | null } | null>(null)
+  const finish = (receiptId: number | null) => (receiptId === null ? onClose() : setSettled({ receiptId }))
+  if (settled?.receiptId != null) return <SettledReceipt trackerId={trackerId} receiptId={settled.receiptId} onClose={onClose} />
   return (
     <Modal
       open
@@ -331,10 +358,46 @@ export function SettleModal({
         {mode === 'OFFSET' && pairs.length === 0 ? (
           <Alert>Offset needs debts going both ways between the same two people. There are none right now.</Alert>
         ) : mode === 'PAY' ? (
-          <PayForm trackerId={trackerId} open={debts} onClose={onClose} start={start} />
+          <PayForm trackerId={trackerId} open={debts} onClose={onClose} onSettled={finish} start={start} />
         ) : (
-          <OffsetForm trackerId={trackerId} pairs={pairs} onClose={onClose} />
+          <OffsetForm trackerId={trackerId} pairs={pairs} onClose={onClose} onSettled={finish} />
         )}
+      </div>
+    </Modal>
+  )
+}
+
+/** Shown after settling up: what was settled, with the receipt to download. */
+function SettledReceipt({ trackerId, receiptId, onClose }: { trackerId: number; receiptId: number; onClose: () => void }) {
+  const receipts = useDebtReceipts(trackerId)
+  const receipt = receipts.data?.find((r) => r.id === receiptId)
+  return (
+    <Modal open onOpenChange={(o) => !o && onClose()} title="Settled" description="The receipt is saved in the Receipts tab too.">
+      <div className="flex flex-col gap-5">
+        {receipt ? (
+          <dl className="flex flex-col">
+            <div className="flex items-baseline justify-between gap-3 border-b border-border py-3">
+              <dt className="text-muted-foreground">Receipt</dt>
+              <dd className="font-medium">{receipt.receiptNo}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 border-b border-border py-3">
+              <dt className="text-muted-foreground">{receipt.kind === 'PAYMENT' ? 'Paid' : 'Cancelled on each side'}</dt>
+              <dd className="text-lg font-bold tabular-nums">{formatPeso(receipt.amount)}</dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3 py-3">
+              <dt className="text-muted-foreground">Debts</dt>
+              <dd className="text-right">{receipt.lines.length}</dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="text-muted-foreground">Making the receipt…</p>
+        )}
+        <div className="flex justify-end gap-2">
+          {receipt && <ReceiptActions receipt={receipt} downloadLabel="Download" />}
+          <Button type="button" onClick={onClose}>
+            Done
+          </Button>
+        </div>
       </div>
     </Modal>
   )

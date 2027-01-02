@@ -1,25 +1,26 @@
+import { useState } from 'react'
+import { FiTrash2 } from 'react-icons/fi'
+import { Button } from '@/components/common/button'
 import { Alert, Spinner } from '@/components/common/feedback'
+import { DeleteTrackerModal } from '@/components/trackers/DeleteTrackerModal'
 import { TrackersByType } from '@/components/trackers/TrackersByType'
 import { useTrackers } from '@/hooks/useTrackers'
 import { ApiError } from '@/services/api'
-import type { TrackerScope } from '@/types/tracker'
+import type { Tracker, TrackerScope } from '@/types/tracker'
 
 const SCOPES: { scope: TrackerScope; title: string }[] = [
   { scope: 'PERSONAL', title: 'Personal' },
   { scope: 'SHARED', title: 'Shared' },
 ]
 
-/** Archived trackers, personal and shared, each grouped by type. Open one to restore it. */
+/** Archived trackers, personal and shared, each grouped by type. Open one to restore it, or delete it for good. */
 export function ArchivedPage() {
   const trackers = useTrackers(true)
+  const [deleting, setDeleting] = useState<Tracker | null>(null)
 
   if (trackers.isPending) return <Spinner label="Loading archived trackers" />
   if (trackers.isError) {
-    return (
-      <Alert tone="error">
-        {trackers.error instanceof ApiError ? trackers.error.message : 'Could not reach the server.'}
-      </Alert>
-    )
+    return <Alert tone="error">{trackers.error instanceof ApiError ? trackers.error.message : 'Could not reach the server.'}</Alert>
   }
   if (trackers.data.length === 0) {
     return (
@@ -41,10 +42,29 @@ export function ArchivedPage() {
               </h2>
               <span className="text-sm text-muted-foreground">{items.length}</span>
             </div>
-            <TrackersByType trackers={items} empty="" heading="h3" />
+            <TrackersByType
+              trackers={items}
+              empty=""
+              heading="h3"
+              action={(t) =>
+                // Only an owner can delete. A budget's expense tracker goes with its budget.
+                t.myRole === 'OWNER' && t.parentTrackerId === null ? (
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="border-destructive/50 text-destructive"
+                    aria-label={`Delete ${t.name} for good`}
+                    onClick={() => setDeleting(t)}
+                  >
+                    <FiTrash2 aria-hidden size={18} />
+                  </Button>
+                ) : undefined
+              }
+            />
           </section>
         )
       })}
+      {deleting && <DeleteTrackerModal tracker={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )
 }

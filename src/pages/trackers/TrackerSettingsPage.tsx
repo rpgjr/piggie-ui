@@ -99,7 +99,7 @@ export function TrackerSettingsPage() {
       )}
 
       {isOwner && (
-        <SettingsSection title="Archive" description="Hide this tracker from your lists. Its data is kept." danger>
+        <SettingsSection title="Archive" description="Hide this tracker from your lists. Its data is kept for 30 days, then deleted for good." danger>
           <ArchiveSettings tracker={t} />
         </SettingsSection>
       )}

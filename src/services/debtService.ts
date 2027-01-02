@@ -1,10 +1,11 @@
 import { http } from '@/services/api'
-import type { DebtData, DebtEntryInput, DebtPaymentInput, DebtSettleInput } from '@/types/debt'
+import type { DebtData, DebtReceipt, DebtEntryInput, DebtPaymentInput, DebtSettleInput } from '@/types/debt'
 
 const base = (id: number) => `/trackers/${id}/debts`
 
 export const debtService = {
   list: (id: number) => http.get<DebtData>(base(id)),
+  receipts: (id: number) => http.get<DebtReceipt[]>(`${base(id)}/receipts`),
   add: (id: number, input: DebtEntryInput) => http.post<DebtData>(base(id), input),
   update: (id: number, entryId: number, input: DebtEntryInput) => http.put<DebtData>(`${base(id)}/${entryId}`, input),
   settle: (id: number, input: DebtSettleInput) => http.post<DebtData>(`${base(id)}/settle`, input),

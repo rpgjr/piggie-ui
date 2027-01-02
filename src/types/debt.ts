@@ -29,7 +29,40 @@ export interface DebtEntry {
   borrowerName: string | null
 }
 
+export interface DebtReceiptLine {
+  entryId: number
+  title: string
+  lenderName: string | null
+  borrowerName: string | null
+  /** What this settling up took from the debt. */
+  amount: number
+  voided: boolean
+  /** The day the debt was added. */
+  entryDate: string
+  /** The debt's owed amount and what has been paid on it so far. */
+  entryAmount: number
+  entryPaid: number
+}
+
+/** The record of one settling up: a payment, or debts cancelled against each other. */
+export interface DebtReceipt {
+  id: number
+  receiptNo: string
+  kind: 'PAYMENT' | 'OFFSET'
+  amount: number
+  paidOn: string
+  note: string | null
+  trackerName: string
+  recordedBy: string
+  createdAt: string
+  /** Every payment on it was voided afterwards. */
+  reversed: boolean
+  lines: DebtReceiptLine[]
+}
+
 export interface DebtData {
+  /** Set on the answer to a payment, settle or offset: the receipt that was just made. */
+  receiptId?: number | null
   summary: { total: number; paid: number; remaining: number; openCount: number; overdueCount: number; owedToMe: number; iOwe: number }
   entries: DebtEntry[]
 }

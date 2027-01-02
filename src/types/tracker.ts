@@ -21,6 +21,8 @@ export interface Tracker {
   archived: boolean
   createdAt: string
   cadence: BudgetCadence
+  /** When it was archived. It is deleted for good 30 days later. */
+  archivedAt: string | null
 }
 
 export interface CreateTrackerInput {

@@ -5,6 +5,11 @@ import type { DebtEntryInput, DebtPaymentInput, DebtSettleInput } from '@/types/
 
 const key = (id: number) => ['debt', id]
 
+const receiptsKey = (id: number) => ['debt-receipts', id]
+
+/** Every settling up of the tracker, newest first. */
+export const useDebtReceipts = (id: number) => useQuery({ queryKey: receiptsKey(id), queryFn: () => debtService.receipts(id) })
+
 export const useDebts = (id: number) => useQuery({ queryKey: key(id), queryFn: () => debtService.list(id) })
 
 /** Every debt call answers with the fresh list, so it goes straight into the cache. The dashboard totals change too. */
@@ -15,6 +20,7 @@ function useDebtMutation<V>(id: number, fn: (vars: V) => ReturnType<typeof debtS
     meta: { success },
     onSuccess: (data) => {
       queryClient.setQueryData(key(id), data)
+      queryClient.invalidateQueries({ queryKey: receiptsKey(id) })
       queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY })
     },
   })

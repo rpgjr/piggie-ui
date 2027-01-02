@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { TrackerTile } from '@/components/common/tile'
 import { TRACKER_TYPE_LABEL, TRACKER_TYPES } from '@/constants/tracker'
 import type { Tracker } from '@/types/tracker'
@@ -7,14 +8,15 @@ export function TrackersByType({
   trackers,
   empty,
   heading: Heading = 'h2',
+  action,
 }: {
   trackers: Tracker[]
   empty: string
   heading?: 'h2' | 'h3'
+  /** A button for the end of each tile, or nothing for a tile. */
+  action?: (tracker: Tracker) => ReactNode
 }) {
-  const groups = TRACKER_TYPES.map((type) => ({ type, items: trackers.filter((t) => t.type === type) })).filter(
-    (g) => g.items.length > 0,
-  )
+  const groups = TRACKER_TYPES.map((type) => ({ type, items: trackers.filter((t) => t.type === type) })).filter((g) => g.items.length > 0)
   if (groups.length === 0) {
     return <p className="rounded-xl border border-dashed border-border p-6 text-center text-muted-foreground">{empty}</p>
   }
@@ -31,7 +33,7 @@ export function TrackersByType({
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {items.map((tracker) => (
               <li key={tracker.id}>
-                <TrackerTile tracker={tracker} />
+                <TrackerTile tracker={tracker} action={action?.(tracker)} />
               </li>
             ))}
           </ul>
